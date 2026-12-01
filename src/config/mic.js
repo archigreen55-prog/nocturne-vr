@@ -55,8 +55,14 @@ export const mic = {
   // anti-cheat (noise next to the microphone hides the voice): the boundaries may get more sensitive freely,
   // less sensitive only up to `ceiling` dB over your own; from noisyAt dB the small «шумно» mark shows
   ceiling: 8,
-  deadBand: 2,
-  longShout: 3,          // s: a «shout» that goes on longer is a noise (music by the microphone) — the floor learns it again           // dB of the floor's own wobble around your calibrated silence that moves nothing
+  deadBand: 2,           // dB of the floor's own wobble around your calibrated silence that moves nothing
+  longShout: 3,          // s: a «shout» that goes on longer is a noise (music by the microphone) — the floor learns it again
+  // the level bar (plan 2026-12-01-mic-bar-fixed-zones): a fixed «speedometer». Its zones never move on screen —
+  // ШЕПІТ 0..quiet, ГОЛОС quiet..quiet+voice, КРИК the rest; the level is mapped piecewise onto them: the live
+  // floor + deadBand = 0 (the floor's wobble in silence reads as nothing; display only, detection has its own
+  // deadBand), the voice boundary in effect = the end of ШЕПІТ, the shout threshold in effect = the end of ГОЛОС,
+  // shoutSpan dB over it = the end of the bar
+  bar: { quiet: 0.40, voice: 0.35, deadBand: 3, shoutSpan: 12 },
   noisyAt: 3,
   // «дуже шумно» (the floor would need more than the ceiling) in a round: a warning after loudWarn s, after
   // loudSecs s the round goes by the rules without a microphone to its end (owner's decision Р-Ш1 = А)

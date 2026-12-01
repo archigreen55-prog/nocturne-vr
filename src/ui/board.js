@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { S } from '../i18n/index.js';
 import { HEAD } from '../style/palette.js';
 import { CFG } from '../config/index.js';   // W17 S4: the headings' font for the titles and the clock (decision 10: the palette's colours)
-import { micDbLine, adjustAllowed } from '../audio/mic.js';
+import { micDbLine, adjustAllowed, barEdges } from '../audio/mic.js';
 
 const W = 1024, H = 640;
 const SIZE_W = 1.1, SIZE_H = SIZE_W * H / W;
@@ -338,7 +338,7 @@ export class Board {
     // live level with both boundaries
     if (M.state === 'on' && !M.noMic) {
       const x0 = 50, bw = W - 100, y = 262, h = 48;
-      const pw = M.barPos(M.whisperDb), ps = M.barPos(M.shoutDb);
+      const { whisper: pw, shout: ps } = barEdges();   // fixed zones (plan 2026-12-01-mic-bar-fixed-zones)
       g.fillStyle = '#1d3446'; g.fillRect(x0, y, bw * pw, h);
       g.fillStyle = '#4a3a1f'; g.fillRect(x0 + bw * pw, y, bw * (ps - pw), h);
       g.fillStyle = '#4d1f2a'; g.fillRect(x0 + bw * ps, y, bw * (1 - ps), h);
