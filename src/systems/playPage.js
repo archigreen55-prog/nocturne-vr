@@ -1,6 +1,8 @@
 // The menu's «Грати» page (menu design, stage 1): the level cards by house (ui/levelPick.js, the same as the
 // friends' room), the chosen level in short (its number and house, name, goal or why it is closed), three
-// difficulty buttons and one big «Грати» — disabled on a closed level (T1: a closed level never starts).
+// difficulty buttons right above one big «Грати» — disabled on a closed level (T1: a closed level never starts).
+// The owner's decision of 1.12: the difficulty is chosen here, on the level's card before the start, as it was
+// before 17.11; the row in the settings stays and is the same choice (G.difficulty), the two rows move together.
 // The old selects (#contract, #difficulty) stay in step, hidden (the code and the tests use them).
 import { CFG } from '../config/index.js';
 import { G, $ } from './state.js';
@@ -16,22 +18,22 @@ import { money, fmtTime } from '../ui/board.js';
 import { flash } from './messages.js';
 import { S } from '../i18n/index.js';
 
-let pick = null, diffs = null;
+let pick = null, diffs = [];
 const DIFFS = ['easy', 'medium', 'hard'];
 
 function build() {
   const box = $('levelpick');
   if (!box) return false;
   pick = new LevelPick(box, (id) => { if (!pickLevel(id, { setContract, newRound, switchMap })) flash(S.levels.cannot, 2, '#ffb347'); renderPlayPage(); });
-  diffs = $('diffpick');
-  // campaign v2 (decision R2 Б): one difficulty for the whole game, in the settings; the stars do not depend on it
+  // the buttons on this page (above «Грати»), and in the campaign the settings' row as well: one choice, two places
+  diffs = [$('diffpick')];
   const dbox = $('diffbox');
-  if (!CLASSIC && $('diffpick2')) { diffs.hidden = true; diffs = $('diffpick2'); if (dbox) dbox.hidden = false; }
-  for (const d of DIFFS) {
+  if (!CLASSIC && $('diffpick2')) { diffs.push($('diffpick2')); if (dbox) dbox.hidden = false; }
+  for (const box of diffs) for (const d of DIFFS) {
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.diff = d; b.textContent = CFG.difficulties[d].name;
     b.addEventListener('click', () => { if (G.isGuest) return; if (G.round.phase !== 'ready') newRound(); setDifficulty(d); renderPlayPage(); });
-    diffs.append(b);
+    box.append(b);
   }
   return true;
 }
@@ -46,7 +48,7 @@ export function renderPlayPage() {
   $('lvinfogoal').textContent = why ? '' : S.levels.goal(goalText(c, G.loot.items));
   $('lvinfowhy').textContent = why;
   renderStars(c, why);
-  for (const b of diffs.children) { const on = b.dataset.diff === G.difficulty; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  for (const b of diffs.flatMap((box) => [...box.children])) { const on = b.dataset.diff === G.difficulty; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   const start = $('start');
   if (start && start.dataset.ready === '1') start.disabled = !!why && !G.isGuest;   // T1: a closed level does not start (the button is enabled once the game is loaded)
 }
