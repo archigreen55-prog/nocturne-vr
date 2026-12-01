@@ -9,7 +9,7 @@ test('fake microphone: permission, level of a -23 dBFS tone, track settings in t
   const { page, errors } = await open(ctx, base);
   await page.click('#micbtn');
   await page.waitForFunction(() => window.__game.mic.state === 'on');
-  assert.equal(await page.textContent('#calbtn'), 'Калібрувати (5 кроків)', 'PC: «Звуки гри» too (mic v2: the game\'s sound from laptop speakers)');
+  assert.equal(await page.textContent('#calbtn'), 'Налаштувати (30 с)', 'PC: «Звуки гри» too (mic v2: the game\'s sound from laptop speakers)');
   await page.waitForTimeout(1500);
   const r = JSON.parse(await page.evaluate(() => window.__game.reportText()));
   assert.equal(r.mic.state, 'on');
@@ -19,11 +19,20 @@ test('fake microphone: permission, level of a -23 dBFS tone, track settings in t
   await ctx.close();
 });
 
-test('mic limits: the Android report (corrections -12 / -10) is brought back to sane thresholds', async () => {
+test('mic limits: the Android report (corrections -12 / -10) is brought back to sane thresholds (preview, ?debug); the main site zeroes the corrections (Р-Ш3)', async () => {
   const ctx = await newContext(browser);
   const { page } = await open(ctx, base);
-  await page.evaluate(() => localStorage.setItem('nocturne.mic', JSON.stringify({ floor: -50.119, normal: -22.408, whisper: -44.69, shout: -15.152, adj: -12, adjW: -10 })));
+  const ANDROID = { floor: -50.119, normal: -22.408, whisper: -44.69, shout: -15.152, adj: -12, adjW: -10, band: 1 };
+  await page.evaluate((c) => localStorage.setItem('nocturne.mic', JSON.stringify(c)), ANDROID);
   await page.reload(); await page.waitForFunction(() => window.__game, null, { polling: 200 });
+  // the main site: no sensitivity knob for the players — the saved corrections are gone, the calibration's own thresholds stay
+  const main = await page.evaluate(() => { const m = window.__game.mic; return { adj: [m.cal.adj, m.cal.adjW], saved: JSON.parse(localStorage.getItem('nocturne.mic')), range: m.adjustRange('adj'), shout: m.shoutDb, whisper: m.whisperDb }; });
+  assert.deepEqual(main.adj, [0, 0], 'the main site zeroes the corrections');
+  assert.deepEqual([main.saved.adj, main.saved.adjW], [0, 0], '...and saves that');
+  assert.deepEqual(main.range, [0, 0], 'no ± range on the main site');
+  assert.ok(Math.abs(main.shout - (-22.408 + 0.35 * 2 * (-15.152 + 22.408))) < 1e-6 && Math.abs(main.whisper - (-44.69 + 0.45 * (-22.408 + 44.69))) < 1e-6, JSON.stringify(main));
+  await page.evaluate((c) => localStorage.setItem('nocturne.mic', JSON.stringify(c)), ANDROID);
+  await page.goto(base + '?debug'); await page.waitForFunction(() => window.__game, null, { polling: 200 });
   const m = await page.evaluate(() => { const m = window.__game.mic; return { shout: m.shoutDb, whisper: m.whisperDb, adj: m.cal.adj, adjW: m.cal.adjW }; });
   assert.ok(m.shout >= -22.408 + 4 - 1e-9, `shout threshold ${m.shout} must stay >= voice + 4`);
   assert.ok(m.whisper >= -44.69 + 3 - 1e-9, `whisper boundary ${m.whisper} must stay >= whisper + 3`);
@@ -39,11 +48,16 @@ test('mic limits: the Android report (corrections -12 / -10) is brought back to 
 test('mic ± buttons (no sliders): stop at the limit with a note, reset, page swipes change nothing', async () => {
   const ctx = await newContext(browser, { ...devices['Pixel 7'], permissions: ['microphone'] });
   const { page, errors } = await open(ctx, base);
-  await page.evaluate(() => localStorage.setItem('nocturne.mic', JSON.stringify({ floor: -50, normal: -22, whisper: -45, shout: -15 })));
+  await page.evaluate(() => localStorage.setItem('nocturne.mic', JSON.stringify({ floor: -50, normal: -22, whisper: -45, shout: -15, band: 1 })));
+  // Р-Ш3: the main site has no ± at all (start screen «Для тестерів»)
   await page.reload(); await page.waitForFunction(() => window.__game, null, { polling: 200 });
+  assert.deepEqual(await page.evaluate(() => ['wdn', 'wup', 'sdn', 'sup'].map((id) => document.getElementById(id).hidden).concat(document.getElementById('adjreset').parentElement.hidden)), [true, true, true, true, true], 'no ± on the main site');
+  // a preview (here ?debug, like «Відкрити все»): the owner's ± for the tests
+  await page.goto(base + '?debug'); await page.waitForFunction(() => window.__game, null, { polling: 200 });
   await page.tap('#micbtn'); await page.waitForFunction(() => window.__game.mic.state === 'on');
   assert.equal(await page.locator('#shoutrow input[type=range]').count(), 0, 'no sliders');
-  const before = await page.evaluate(() => [window.__game.mic.shoutDb, window.__game.mic.whisperDb]);
+  // (your own thresholds: the ± move them; the ones in effect also follow the live floor of the room)
+  const before = await page.evaluate(() => [window.__game.mic.shoutOwn, window.__game.mic.whisperOwn]);
   // a page swipe that starts on the threshold rows (vertical, both ways)
   const cdp = await ctx.newCDPSession(page);
   for (const sel of ['#shoutdb', '#sdn', '#wup']) {
@@ -57,10 +71,10 @@ test('mic ± buttons (no sliders): stop at the limit with a note, reset, page sw
       await page.waitForTimeout(150);
     }
   }
-  assert.deepEqual(await page.evaluate(() => [window.__game.mic.shoutDb, window.__game.mic.whisperDb]), before, 'swipes did not move the thresholds');
+  assert.deepEqual(await page.evaluate(() => [window.__game.mic.shoutOwn, window.__game.mic.whisperOwn]), before, 'swipes did not move the thresholds');
   // shout threshold down to its limit: voice -22 + 4 = -18 (base -17 since 15.11, so at most -1)
   for (let i = 0; i < 6; i++) if (await page.isEnabled('#sdn')) await page.tap('#sdn');
-  assert.equal(await page.evaluate(() => window.__game.mic.shoutDb), -18);
+  assert.equal(await page.evaluate(() => window.__game.mic.shoutOwn), -18);
   assert.equal(await page.isEnabled('#sdn'), false);
   assert.match(await page.textContent('#adjnote'), /на 4 дБ вища за твій звичайний голос/);
   assert.match(await page.textContent('#shoutdb'), /−18 дБ \(зсув −1\)|-18 дБ \(зсув −1\)/);
@@ -79,7 +93,7 @@ test('phone mic wizard (5 steps, by finger): silence, the game\'s own sounds thr
   assert.match(await page.textContent('#michold'), /як гратимеш/);
   assert.match(await page.textContent('#michelp'), /два запити|Дозволити під час відвідування/, 'before asking: what the dialogs will be');
   await micOn(page, cdp);
-  assert.equal(await page.textContent('#calbtn'), 'Калібрувати (5 кроків)');
+  assert.equal(await page.textContent('#calbtn'), 'Налаштувати (30 с)');
   await installFeed(page, -20);
   await fingerPressEl(page, cdp, '#calbtn');
   await page.waitForFunction(() => /2\/5 ЗВУКИ ГРИ/.test(document.getElementById('calstep').textContent), null, { timeout: 15000 });
@@ -89,14 +103,14 @@ test('phone mic wizard (5 steps, by finger): silence, the game\'s own sounds thr
   const cal = await page.evaluate(() => window.__game.mic.cal);
   assert.ok(Math.abs(cal.floor - -62) < 3 && Math.abs(cal.normal - -30) < 3 && Math.abs(cal.whisper - -48) < 3, JSON.stringify(cal));
   assert.ok(Number.isFinite(cal.bleed) && Math.abs(cal.bleed - -20) < 4, `bleed measured ${cal.bleed}`);
-  assert.match(await page.textContent('#calstep'), /Звуки гри чути в мікрофоні/);
+  assert.match(await page.textContent('#calstep'), /Мікрофон чує звуки гри/);
   assert.equal(await page.textContent('#micnote'), '', 'nothing to redo');
   // the check after the wizard
   assert.equal(await page.isEnabled('#verifybtn'), true);
   await fingerPressEl(page, cdp, '#verifybtn');
   await page.waitForFunction(() => /Крик:/.test(document.getElementById('verifyres').textContent), null, { timeout: 30000 });
   const vr = await page.textContent('#verifyres');
-  assert.match(vr, /Шепіт: ШЕПІТ ✓ · Голос: НОРМАЛЬНО ✓ · Крик: КРИК! ✓/, vr);
+  assert.match(vr, /Шепіт: ШЕПІТ ✓ · Голос: ГОЛОС ✓ · Крик: КРИК! ✓/, vr);
   // headphones: the game is not heard in the microphone -> no protection needed
   await installFeed(page, null);
   await fingerPressEl(page, cdp, '#calbtn');
@@ -105,7 +119,7 @@ test('phone mic wizard (5 steps, by finger): silence, the game\'s own sounds thr
   assert.match(await page.textContent('#calstep'), /навушники/);
   // the board at the van (tap) runs the same 5-step wizard on a phone
   await page.evaluate(() => { const g = window.__game; g.pressBoard('micpage'); g.sim(0.1); });
-  assert.ok(await page.evaluate(() => window.__game.board.buttons.some((b) => b.id === 'cal' && b.label === 'Калібрувати (5 кроків)')), 'phone board: 5 steps');
+  assert.ok(await page.evaluate(() => window.__game.board.buttons.some((b) => b.id === 'cal' && b.label === 'Налаштувати (30 с)')), 'phone board: «Налаштувати (30 с)»');
   await page.evaluate(() => { const g = window.__game; g.pressBoard('back'); g.sim(0.1); });
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -164,7 +178,7 @@ test('phone: the game\'s own sounds from the speaker are not your voice (bus ana
   const shouts0 = await page.evaluate(() => window.__game.round.shouts);
   const prot = await loud(4000);
   assert.ok(prot.bus > -40, `the game was loud on the bus (${prot.bus.toFixed(1)} dB)`);
-  assert.equal(prot.normal + prot.shout, 0, `protected: the game sound is never "НОРМАЛЬНО" / "КРИК!" (${JSON.stringify(prot)})`);
+  assert.equal(prot.normal + prot.shout, 0, `protected: the game sound is never "ГОЛОС" / "КРИК!" (${JSON.stringify(prot)})`);
   assert.ok(prot.raised >= 3, 'the boundaries were raised while the game sounded');
   assert.equal(await page.evaluate(() => window.__game.round.shouts), shouts0, 'no shout counted');
   await page.waitForFunction(() => /звуки гри: межі/.test(document.querySelector('#hud .micdb').textContent) || true);
@@ -194,7 +208,7 @@ test('phone: the game\'s own sounds from the speaker are not your voice (bus ana
   await ctx.close();
 });
 
-test('mic protection, deterministic: a game sound that stops abruptly or fades never leaves a false "НОРМАЛЬНО" (30, 72 and 10 analyses / s)', async () => {
+test('mic protection, deterministic: a game sound that stops abruptly or fades never leaves a false "ГОЛОС" (30, 72 and 10 analyses / s)', async () => {
   const ctx = await newContext(browser);
   const { page } = await open(ctx, base);
   const r = await page.evaluate(async (cal) => {
@@ -228,7 +242,7 @@ test('mic protection, deterministic: a game sound that stops abruptly or fades n
 
 test('real fake-microphone WAV: finger knocks on the phone body are not a shout; the shout in the same recording is', async () => {
   const ctx = await newContext(browser, micPhone);
-  await ctx.addInitScript((cal) => localStorage.setItem('nocturne.mic', JSON.stringify(cal)), { floor: -62, normal: -30, whisper: -48, shout: -18 });
+  await ctx.addInitScript((cal) => localStorage.setItem('nocturne.mic', JSON.stringify(cal)), { floor: -62, normal: -30, whisper: -48, shout: -18, band: 1 });
   const { page, errors } = await open(ctx, base);
   const cdp = await ctx.newCDPSession(page);
   await micOn(page, cdp);
@@ -308,7 +322,7 @@ test('phone: after a call the microphone comes back on Продовжити (re-
   await page.evaluate(() => { const g = window.__game; g.mic.track.stop(); navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('busy', 'NotReadableError')); g.pauseOpen('user'); });
   await fingerPressEl(page, cdp, pm('Продовжити'));
   await page.waitForFunction(() => window.__game.mic.events.lastRecover === 'failed', null, { timeout: 8000 });
-  await page.waitForFunction(() => /Мікрофон не відновився/.test(document.querySelector('#hud .hud-msg').textContent), null, { timeout: 5000 });
+  await page.waitForFunction(() => /Мікрофон не повернувся/.test(document.querySelector('#hud .hud-msg').textContent), null, { timeout: 5000 });
   // headphones plugged in
   await page.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
   await page.waitForFunction(() => window.__game.mic.deviceChanged || window.__game.mic.state !== 'on', null, { timeout: 5000 });
@@ -326,8 +340,8 @@ test('phone: after a call the microphone comes back on Продовжити (re-
   await p2.page.tap('#start'); await p2.page.waitForFunction(() => window.__game.playing);
   await p2.page.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
   await p2.page.waitForFunction(() => window.__game.mic.deviceChanged);
-  await p2.page.waitForFunction(() => /Змінився мікрофон або навушники/.test(document.querySelector('#hud .hud-msg').textContent), null, { timeout: 5000 });
-  assert.match(await p2.page.textContent('#micnote'), /Змінився мікрофон або навушники/);
+  await p2.page.waitForFunction(() => /Ти змінив мікрофон чи навушники/.test(document.querySelector('#hud .hud-msg').textContent), null, { timeout: 5000 });
+  assert.match(await p2.page.textContent('#micnote'), /Ти змінив мікрофон чи навушники/);
   await p2.page.evaluate(() => window.__game.mic.setCalibration({ ...window.__game.mic.cal }));
   assert.equal(await p2.page.evaluate(() => window.__game.mic.deviceChanged), false);
   assert.deepEqual(p2.errors, []);
@@ -349,7 +363,7 @@ test('iPhone (UA in Chromium): audio session playback -> play-and-record with th
   await page.waitForFunction(() => navigator.audioSession.type === 'playback');
   await micOn(page, cdp);
   assert.equal(await page.evaluate(() => navigator.audioSession.type), 'play-and-record');
-  assert.match(await page.textContent('#micnote'), /без кроку «Звуки гри»/);
+  assert.match(await page.textContent('#micnote'), /налаштовано по-старому/);
   await page.tap('#start'); await page.waitForFunction(() => window.__game.playing);
   const r = JSON.parse(await page.evaluate(() => window.__game.reportText()));
   assert.equal(r.phone.audioSession.type, 'play-and-record'); assert.equal(r.phone.audioSession.ios, true);
@@ -416,7 +430,7 @@ test('Б1 (mic v2): not allowed yet (iPhone, «цього разу»): a menu ta
   const p2 = await open(c2, base + '?nosplash=1');
   assert.equal(await p2.page.isVisible('#mmmic'), false, '«Граєш без мікрофона»: the box itself says it');
   await p2.page.click('#mmnav [data-go="play"]');
-  assert.equal(await p2.page.textContent('#playmic'), 'Граєш без мікрофона.');
+  assert.equal(await p2.page.textContent('#playmic'), 'Граєш без мікрофона');
   await p2.page.click('#start'); await p2.page.waitForFunction(() => window.__game.playing);
   await p2.page.evaluate(() => window.__game.player.teleport(0, 2, 0));
   await p2.page.waitForFunction(() => window.__game.round.phase === 'heist');
@@ -438,6 +452,8 @@ test('mic v2 on a PC: the game\'s own sound from laptop speakers is not your voi
   const seen = await page.evaluate(async () => {
     const g = window.__game, m = g.mic, out = { normal: 0, shout: 0, bus: -100 };
     m.feed = () => Math.max(-62 + Math.random(), m.gameDb - 10);
+    // Chromium's fake microphone beeps until the feed takes over: let that tail fade (1 s of the microphone's clock)
+    const s0 = m.t; while (m.t - s0 < 1) await new Promise((r) => setTimeout(r, 30));
     g.siren.set(true);
     const t0 = m.t, w0 = performance.now(); let next = 0;
     while (m.t - t0 < 3 && performance.now() - w0 < 40000) {
