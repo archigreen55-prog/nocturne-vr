@@ -149,11 +149,11 @@ test('campaign v2: the level card (menu «Грати») and the board\'s note sh
   }, PLAY);
   assert.deepEqual(r.card, ['★|винеси щонайменше $500|+$200|', '★★|тихо: без тривоги й крику|+$300|', '★★★|👂 жодного «?» над сторожем|+$500|'], JSON.stringify(r.card));
   assert.equal(r.meta, 'Нове: сторож ходить · 5:00 на все');
-  assert.deepEqual(r.diff, { play: 3, hidden: false, settings: 3, box: false, above: true, onPlay: 'medium', onSet: 'medium' }, 'the difficulty: on the card above «Грати» AND in the settings, the same choice');
-  assert.deepEqual([r.hard.onPlay, r.hard.onSet, r.easy.d, r.easy.onPlay, r.easy.onSet], ['hard', 'hard', 'easy', 'easy', 'easy'], 'the two rows move together');
+  assert.deepEqual(r.diff, { play: 3, hidden: false, settings: 3, box: false, above: true, onPlay: 'medium', onSet: 'medium' }, JSON.stringify(r.diff) + ' the difficulty: on the card above «Грати» AND in the settings, the same choice');
+  assert.deepEqual([r.hard.onPlay, r.hard.onSet, r.easy.d, r.easy.onPlay, r.easy.onSet], ['hard', 'hard', 'easy', 'easy', 'easy'], JSON.stringify([r.hard, r.easy]) + ' the two rows move together');
   assert.equal(r.vrBoard.length, 1, `the VR board keeps «Складність»: ${r.vrBoard}`);
   assert.match(r.vrBoard[0], /^diff:Складність: /);
-  assert.deepEqual(r.hard, { d: 'hard', meta: 'Нове: сторож ходить · 4:00 на все' });
+  assert.deepEqual(r.hard, { d: 'hard', meta: 'Нове: сторож ходить · 4:00 на все', onPlay: 'hard', onSet: 'hard' });
   for (const t of ['винеси щонайменше $500', 'тихо: без тривоги й крику', '+$200', '+$300', '+$500', 'Нове: сторож ходить']) assert.ok(r.note.includes(t), `the note: ${t} — ${r.note.join(' | ')}`);
   assert.ok(r.board.some((t) => t === '✓ +$200 нова') && r.board.some((t) => t === '✗ «?» ×2'), r.board.join(' | '));
   assert.deepEqual(r.buttons.filter((b) => !b.startsWith('play')), ['again:Ще раз', 'nextlvl:Далі: рівень 2']);
