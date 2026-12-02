@@ -522,6 +522,8 @@ test('coop (7.11): a guest that typed the code sees the room only — no level c
   });
   let s = await seen();
   assert.deepEqual(s.pages, ['friends']);
+  assert.equal(await host.page.evaluate(() => [...document.querySelectorAll('#netdiffs button')].filter((b) => b.offsetParent).length), 3, 'the host has the three difficulty buttons in the room');
+  assert.equal(await host.page.evaluate(() => document.querySelector('#netpick .nt-diff-t').textContent), 'Складність', 'with their caption');
   assert.equal(s.cards, 0, 'no level cards for a guest');
   assert.equal(s.diffs, 0, 'no difficulty buttons for a guest');
   assert.equal(s.back, false, 'no «←» to the menu');

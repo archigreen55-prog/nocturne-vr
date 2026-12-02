@@ -2,7 +2,7 @@
 // landscape phone; every row acts at once (also the crickets' switch, in the pause); the microphone is one row that leads to its own page.
 import assert from 'node:assert/strict';
 import { newContext } from './harness.mjs';
-import { browser, open, test, base, LAND, playPhone, fingerPressEl, pm, frames } from './runner.mjs';
+import { browser, open, test, base, LAND, preview, playPhone, fingerPressEl, pm, frames } from './runner.mjs';
 
 const VP = { ...LAND, viewport: { width: 667, height: 375 }, screen: { width: 667, height: 375 } };
 const rows = (page) => page.evaluate(() => [...document.querySelectorAll('#setsheet .set-row')].filter((r) => r.getBoundingClientRect().width > 0).map((r) => { const b = r.getBoundingClientRect(); return { t: r.firstElementChild.textContent.trim().replace(/\s+/g, ' '), x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), r: Math.round(b.right), b: Math.round(b.bottom) }; }));
@@ -96,6 +96,23 @@ test('the microphone row says its state, quality and frame rate moved from «Д�
   await page.waitForFunction(() => !document.querySelector('#overlay section[data-page="settings"]').hidden);
   assert.match(await page.evaluate(() => document.getElementById('microwtext').textContent), /[Мм]ікрофон/);
   assert.deepEqual(await page.evaluate(() => ['quality', 'fpscap'].map((id) => !!document.getElementById(id).closest('#setsheet'))), [true, true]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// the owner's decision of 1.12: the difficulty is chosen on «Грати»; the settings keep the row — the same choice
+test('settings (1.12): the «Складність» row is still there, three buttons; a press there lights the same button on «Грати» (one choice, two places)', async () => {
+  const ctx = await newContext(browser, VP, { menu: true });
+  // (as a player sees the game: the campaign, not the tests' classic one)
+  const { page, errors } = await open(ctx, preview + '?nosplash=1&page=settings');
+  await page.waitForFunction(() => !document.querySelector('#overlay section[data-page="settings"]').hidden && window.__game, null, { timeout: 15000 });
+  await page.waitForSelector('#diffpick2 button', { state: 'attached', timeout: 30000 });   // built with the world
+  await frames(page, 2);
+  const row = await page.evaluate(() => { const b = document.getElementById('diffbox'); return { shown: !b.hidden && b.getBoundingClientRect().width > 0, n: b.querySelectorAll('button').length, label: b.firstElementChild.textContent }; });
+  assert.deepEqual(row, { shown: true, n: 3, label: 'Складність' });
+  await page.evaluate(() => document.querySelector('#diffpick2 [data-diff="hard"]').click());
+  const r = await page.evaluate(() => ({ g: window.__game.difficulty, play: document.querySelector('#diffpick button.on').dataset.diff, set: document.querySelector('#diffpick2 button.on').dataset.diff }));
+  assert.deepEqual(r, { g: 'hard', play: 'hard', set: 'hard' });
   assert.deepEqual(errors, []);
   await ctx.close();
 });
