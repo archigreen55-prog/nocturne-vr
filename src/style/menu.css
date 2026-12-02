@@ -203,6 +203,9 @@ body.pages-all .pl-legacy { display: block; }   /* the tests' long card still ha
 .lv-stars3 .st3 em { font-style: normal; color: var(--paper); font-weight: 800; min-width: 1em; }
 .lv-stars3 .st3.got span { color: var(--paper); }
 .lv-info .lv-info-meta { font-size: 12px; color: #9aa7bf; }
+.pl-diff { display: flex; flex-direction: column; gap: 4px; }
+.pl-diff-t, .nt-diff-t { margin: 8px 0 4px; font: 800 11px/1.2 var(--head); color: #9aa7bf; text-transform: uppercase; letter-spacing: .04em; }
+.pl-diff-t { margin: 0; }
 .st-diff { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 #overlay .seg button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 44px; padding: 4px 4px; font: 800 12px/1.1 var(--head); border: 2px solid var(--ink2); border-radius: 10px; background: var(--night); color: var(--paper); box-shadow: 3px 3px 0 var(--ink2); }
@@ -226,17 +229,18 @@ body.pages-all .pl-legacy { display: block; }   /* the tests' long card still ha
   .lv-pick { gap: 6px; }
   .lv-house-head { margin-bottom: 4px; }
   .pg-head { margin-bottom: 4px; }
-  #overlay #headphones { display: none; }
+  #overlay #headphones, .pl-diff-t { display: none; }   /* the buttons say it themselves; the room for «Грати» */
   #overlay .lv-card .lv-n { font-size: 16px; }
-  .lv-info { min-height: 0; padding: 7px 10px; }
+  .lv-info { min-height: 0; padding: 5px 10px; }
   .lv-info b { font-size: 14px; }
   /* campaign v2: the three star rows tighter, so «Грати» stays on screen */
   .lv-stars3 { margin: 2px 0 0; gap: 1px; }
   .lv-stars3 .st3, .lv-info span.lv-info-meta { font-size: 11px; line-height: 1.2; }
   .lv-stars3 .st3 { grid-template-columns: 2.9em 1fr auto auto; gap: 4px; }
   .lv-stars3 .st3 span { font-size: 11px; }
-  #overlay .pl-start { min-height: 50px; font-size: 19px; }
-  .pl-side { gap: 7px; }
+  #overlay .pl-start { min-height: 44px; font-size: 18px; }
+  .pl-side { gap: 5px; }
+  .pl-diff #diffpick button { min-height: 32px; }   /* the difficulty above «Грати»: lower, so «Грати» stays on a small screen */
   #overlay .seg { gap: 5px; }
   #overlay .seg button { font-size: 10px; letter-spacing: -.02em; padding: 4px 2px; }
 }

@@ -111,7 +111,7 @@ test('campaign v2: three stars on any difficulty (★ goal, ★★ «Тихо»,
   await ctx.close();
 });
 
-test('campaign v2: the level card (menu «Грати») and the board\'s note show the three stars with their money (✓ the won ones), what is new, the round\'s time on this difficulty; the difficulty is in the settings; the summary (phone and board): the checklist, «Ще раз» and «Далі: рівень 2»; the last dacha level says «Далі: Маєток»', async () => {
+test('campaign v2: the level card (menu «Грати») and the board\'s note show the three stars with their money (✓ the won ones), what is new, the round\'s time on this difficulty; the difficulty is on the card (above «Грати») and in the settings, the same choice; the summary (phone and board): the checklist, «Ще раз» and «Далі: рівень 2»; the last dacha level says «Далі: Маєток»', async () => {
   const { ctx, page, errors } = await camp(base, { stars: { rehearsal: S1 } });
   const r = await page.evaluate(async (PLAY) => {
     const g = window.__game, { G } = await import('./src/systems/state.js'), { board } = await import('./src/systems/board.js');
@@ -121,10 +121,17 @@ test('campaign v2: the level card (menu «Грати») and the board\'s note sh
     g.newRound(); g.setDifficulty('medium'); g.setContract('first'); g.sim(0.1); PP.renderPlayPage();
     const rows = () => [...document.querySelectorAll('#lvinfostars .st3')].map((x) => [...x.children].map((c) => c.textContent).join('|'));
     out.card = rows(); out.meta = document.getElementById('lvinfometa').textContent;
-    out.diff = { play: document.getElementById('diffpick').hidden, settings: document.querySelectorAll('#diffpick2 button').length, box: document.getElementById('diffbox').hidden };
-    document.querySelector('#diffpick2 [data-diff="hard"]').click();
-    out.hard = { d: g.difficulty, meta: document.getElementById('lvinfometa').textContent };
-    document.querySelector('#diffpick2 [data-diff="medium"]').click();
+    const on = (sel) => [...document.querySelectorAll(sel + ' button.on')].map((b) => b.dataset.diff).join();
+    const start = document.getElementById('start'), pickBox = document.getElementById('diffpick');
+    out.diff = { play: pickBox.querySelectorAll('button').length, hidden: pickBox.closest('.pl-diff').hidden || pickBox.hidden, settings: document.querySelectorAll('#diffpick2 button').length, box: document.getElementById('diffbox').hidden,
+      above: !!(pickBox.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING), onPlay: on('#diffpick'), onSet: on('#diffpick2') };   // the owner's decision of 1.12: on the card, above «Грати»
+    document.querySelector('#diffpick [data-diff="hard"]').click();
+    out.hard = { d: g.difficulty, meta: document.getElementById('lvinfometa').textContent, onPlay: on('#diffpick'), onSet: on('#diffpick2') };
+    document.querySelector('#diffpick2 [data-diff="easy"]').click();   // the settings' row is the same choice
+    out.easy = { d: g.difficulty, onPlay: on('#diffpick'), onSet: on('#diffpick2') };
+    document.querySelector('#diffpick [data-diff="medium"]').click();
+    // the VR board's level page keeps its «Складність» button
+    G.inVR = true; out.vrBoard = (said(), g.board.buttons.map((b) => b.id + ':' + b.label).filter((b) => b.startsWith('diff'))); G.inVR = false;
     out.note = said();
     play('first', 'medium', (g) => { g.loot.deliver(by('painting')); g.guards[0].doubts = 2; });
     out.board = said(); out.buttons = g.board.buttons.map((b) => b.id + ':' + b.label);
@@ -142,8 +149,11 @@ test('campaign v2: the level card (menu «Грати») and the board\'s note sh
   }, PLAY);
   assert.deepEqual(r.card, ['★|винеси щонайменше $500|+$200|', '★★|тихо: без тривоги й крику|+$300|', '★★★|👂 жодного «?» над сторожем|+$500|'], JSON.stringify(r.card));
   assert.equal(r.meta, 'Нове: сторож ходить · 5:00 на все');
-  assert.deepEqual(r.diff, { play: true, settings: 3, box: false }, 'the difficulty: in the settings, not on the card');
-  assert.deepEqual(r.hard, { d: 'hard', meta: 'Нове: сторож ходить · 4:00 на все' });
+  assert.deepEqual(r.diff, { play: 3, hidden: false, settings: 3, box: false, above: true, onPlay: 'medium', onSet: 'medium' }, JSON.stringify(r.diff) + ' the difficulty: on the card above «Грати» AND in the settings, the same choice');
+  assert.deepEqual([r.hard.onPlay, r.hard.onSet, r.easy.d, r.easy.onPlay, r.easy.onSet], ['hard', 'hard', 'easy', 'easy', 'easy'], JSON.stringify([r.hard, r.easy]) + ' the two rows move together');
+  assert.equal(r.vrBoard.length, 1, `the VR board keeps «Складність»: ${r.vrBoard}`);
+  assert.match(r.vrBoard[0], /^diff:Складність: /);
+  assert.deepEqual(r.hard, { d: 'hard', meta: 'Нове: сторож ходить · 4:00 на все', onPlay: 'hard', onSet: 'hard' });
   for (const t of ['винеси щонайменше $500', 'тихо: без тривоги й крику', '+$200', '+$300', '+$500', 'Нове: сторож ходить']) assert.ok(r.note.includes(t), `the note: ${t} — ${r.note.join(' | ')}`);
   assert.ok(r.board.some((t) => t === '✓ +$200 нова') && r.board.some((t) => t === '✗ «?» ×2'), r.board.join(' | '));
   assert.deepEqual(r.buttons.filter((b) => !b.startsWith('play')), ['again:Ще раз', 'nextlvl:Далі: рівень 2']);
