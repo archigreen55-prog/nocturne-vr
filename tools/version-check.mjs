@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const SERVED = ['index.html', 'sw.js', 'privacy.html', 'manifest.webmanifest', 'src', 'vendor', 'icons', 'fonts'];
+export const SERVED = ['index.html', 'sw.js', 'privacy.html', 'privacy-en.html', 'manifest.webmanifest', 'src', 'vendor', 'icons', 'fonts'];
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }).trim();
 
 export function staleVersion(ref = 'HEAD', { worktree = false, cwd = process.cwd() } = {}) {

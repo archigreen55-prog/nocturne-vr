@@ -74,9 +74,11 @@ export async function launch({ micWav } = {}) {
 // simulate it failing to load. Service workers are blocked unless sw: true (they would cache between
 // pages and keep requests away from the routes); the service-worker tests opt in.
 // W17 S3: the tests see every menu page at once and no splash (the old long start screen: every id where
-// it was); a test of the menu itself passes { menu: true } and gets what a player gets
+// it was); a test of the menu itself passes { menu: true } and gets what a player gets.
+// The browser is Ukrainian unless a test says otherwise ({ locale: 'en-US' }): with no language saved the
+// game follows the browser's (src/i18n/index.js)
 export async function newContext(browser, options = {}, { abortVendor = false, sw = false, menu = false } = {}) {
-  const ctx = await browser.newContext({ serviceWorkers: sw ? 'allow' : 'block', ...options });
+  const ctx = await browser.newContext({ serviceWorkers: sw ? 'allow' : 'block', locale: 'uk-UA', ...options });
   if (!menu) await ctx.addInitScript(() => { window.__NOCTURNE_TEST = { pages: 'all', splash: false }; });
   if (abortVendor) await ctx.route('**/vendor/**', (route) => route.abort('connectionrefused'));
   return ctx;
