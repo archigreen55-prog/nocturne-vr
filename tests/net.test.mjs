@@ -597,7 +597,8 @@ test('net: a guest that leaves mid-round gets a clean solo game (B05)', async ()
   assert.equal(await guest.page.evaluate(() => window.__game.round.phase), 'heist', 'the guest is in the host’s round');
   await guest.page.click('#netleave');
   const reloaded = await guest.page.waitForURL((u) => !u.search.includes('room='), { timeout: 15000, waitUntil: 'commit' }).then(() => true, () => false);
-  if (reloaded) await guest.page.waitForFunction(() => window.__game && window.__game.round, null, { timeout: 30000 });
+  // the reloaded page's game: 90 s, as open() / reloadGame() (tests/runner.mjs; 30 s ran out on GitHub's machines once)
+  if (reloaded) await guest.page.waitForFunction(() => window.__game && window.__game.round, null, { timeout: 90000, polling: 200 });
   const g = await guest.page.evaluate(() => ({ phase: window.__game.round.phase, url: location.search, role: window.__game.net.state().role }));
   assert.ok(reloaded, `the page reloads (now: ${JSON.stringify(g)})`);
   assert.equal(g.phase, 'ready', 'a clean round of its own');
