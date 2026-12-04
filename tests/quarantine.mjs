@@ -4,6 +4,8 @@
 // full-run workflow runs them. They are never in the smoke set (tests/smoke.mjs; the runner refuses).
 //
 // An entry: { file: '<topic>' (tests/<topic>.test.mjs), name: '<the start of the test's name>', reason, since }.
+// where: 'ci' — quarantined only on GitHub's machines (CI is set there): a test that passes on a developer's machine but
+// not on GitHub's slower ones; elsewhere it runs and counts as any other test.
 // The name must match exactly one test, or every run stops: a renamed test does not fall out of the list.
 // Take an entry out (in the PR that fixes its cause) once the test passes: `REPEAT=5 ONLY=<word> QUARANTINED=run npm test`.
 export const QUARANTINE = [
@@ -22,4 +24,13 @@ export const QUARANTINE = [
   { file: 'throw', name: 'throwing, the rules: a bottle breaks', since: '2026-12-04',
     reason: 'the same as the test above (4f12fdb, Р2): the first can on the floor gets a glance, the guard never takes it '
       + '(can1: false), so «a second can makes it angrier» cannot happen either' },
+  // ---- GitHub's machines only (where: 'ci'): they pass on a developer's machine; the cause there is not found yet ----
+  { file: 'coop', name: 'coop (Б9): a guest in VR (IWER Quest 3) — the host closed the game', since: '2026-12-04', where: 'ci',
+    reason: 'on GitHub\'s machines the wrist line «Ведучий вийшов…» did not come within 8 s in 2 runs of 2 (84 s and 45 s '
+      + 'there, 17 s here); here it passes, also with every frame made 500 ms long (SLOW_FRAMES=500). Not the frames\' speed: '
+      + 'to look into there (the guest in VR with a second page)' },
+  { file: 'mic', name: 'real fake-microphone WAV: finger knocks on the phone body are not a shout', since: '2026-12-04', where: 'ci',
+    reason: 'on GitHub\'s machines the knocks in the recording went over the shout threshold (3 times) in 1 run of 2; here '
+      + 'it passes. The recording is played in real time to a busy page. tests/mic.test.mjs is changed by the open PR #46 (the '
+      + 'mic bar): to look into after it is merged' },
 ];

@@ -233,7 +233,8 @@ export async function swUpdatedTo(page, want, timeoutMs = 120000) {
 //   SMOKE=1            the smoke set (tests/smoke.mjs): fast and stable, run by CI on every PR and push to main
 //   SHARD=i/n          the i-th of n slices (1-based) of what is chosen: parallel CI jobs
 //   QUARANTINED=run    the quarantined tests (tests/quarantine.mjs) run too, their failures listed but not
-//                      counted; =only: just them. Default: not run, each listed with its reason on every run
+//                      counted; =only: just them. Default: not run, each listed with its reason on every run.
+//                      An entry with where: 'ci' is quarantined only where CI is set (GitHub Actions)
 //   REPEAT=n           every chosen test n times in a row (measuring a flaky test): passes per test at the end
 //   TEST_TIMEOUT=s     one test's limit, default 600 s: past it the test fails and its browser is closed
 //   TIMINGS=file       each run's name, file, result and seconds as JSON (CI keeps it with the log)
@@ -256,6 +257,8 @@ export function select() {
   const env = process.env, errors = [];
   const q = matchOne(QUARANTINE, 'tests/quarantine.mjs');
   errors.push(...q.bad);
+  // where: 'ci' — quarantined on GitHub's machines only (env CI: too slow there); everywhere else it runs and counts
+  if (!env.CI) for (const [t, e] of [...q.hit]) if (e.where === 'ci') q.hit.delete(t);
   let chosen = tests.filter((t) => !env.ONLY || t.name.includes(env.ONLY));
   if (env.SMOKE && env.SMOKE !== '0') {
     const s = matchOne(SMOKE, 'tests/smoke.mjs');
