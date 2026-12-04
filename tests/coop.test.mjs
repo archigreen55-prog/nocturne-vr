@@ -123,7 +123,18 @@ async function roundOfTwo(ctx, code, { guestCfg = {}, hostCfg = {} } = {}) {
   await run([host.page, guest.page], 0.6);
   return { host, guest, pages: [host.page, guest.page] };
 }
-const cardOf = (page) => page.evaluate(() => {
+// Two players' pages in one browser share its focus and its one captured mouse (pointer lock), which two real players never
+// do: which page holds the mouse, and whether it keeps it when the test clicks in the other page, depends on the browser's
+// build and timing. A PC page that loses the mouse goes to its menu (desktop.js pause2D, as Esc does): the guest «leaves
+// the game» in the middle of a test. Here no page gets the mouse, as in a browser that refuses it (the game plays on; a
+// click asks again). What a real PC guest sees when the card frees its mouse: the report of 2026-12-04, an open question.
+function noMouseLock() {
+  Element.prototype.requestPointerLock = function () { return Promise.reject(new DOMException('the tests: no pointer lock', 'NotSupportedError')); };
+}
+// the card is drawn in the page's own frame (net.js hostGoneCard, after the frame is drawn), not in g.sim(): two of its real
+// frames first (1 s at most), so it shows what the game state already says (the frames are slow on a busy machine)
+const cardOf = (page) => page.evaluate(async () => {
+  await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 1000))]);
   const el = document.querySelector('#hostgone');
   return { kind: window.__game.net.state().card, shown: !!el && !el.hidden, text: el ? el.querySelector('.hg-text').textContent : '', wait: !!el && !el.querySelector('.hg-wait').hidden };
 });
@@ -155,6 +166,7 @@ test('coop (Б9): the host closes the game mid-round — the guest’s card «Х
 
 test('coop (Б9): a silent host — «Хост не відповідає…» with «Чекати»; the host back = the card goes by itself; «Чекати» hides it a while', async () => {
   const ctx = await newContext(browser, { viewport: { width: 1000, height: 700 } });
+  await ctx.addInitScript(noMouseLock);
   const { host, guest, pages } = await roundOfTwo(ctx, '727272', { guestCfg: { hostLostAfter: 1.5, hostWaitMore: 4, rejoinEvery: 600 } });
   await host.page.evaluate(() => { window.__game.net.sim.cut = true; });
   await wait(guest.page, 2200);
@@ -252,7 +264,13 @@ test('coop (Б9): a guest in VR (IWER Quest 3) — the host closed the game: a l
 });
 
 // ---------- Б2 ----------
-const setPaused = (page, v) => page.evaluate(async (v) => { const { G } = await import('./src/systems/state.js'); G.paused = v; }, v);
+// a guest says «away» / «back» in its own next frame (net.js guestPresence, after the frame is drawn), not in g.sim(): two of
+// its real frames (1 s at most) before the test goes on. The waits after it (300–400 ms for the message to reach the host)
+// assumed a frame comes at once; on GitHub's machines a frame of two pages drawing in software takes about as long as them
+const setPaused = (page, v) => page.evaluate(async (v) => {
+  const { G } = await import('./src/systems/state.js'); G.paused = v;
+  await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 1000))]);
+}, v);
 
 test('coop (Б2): a guest on pause / a call mid-round keeps its place; the host moves things meanwhile; «Продовжити» = the same round, player and world', async () => {
   const ctx = await newContext(browser, { viewport: { width: 1000, height: 700 } });
