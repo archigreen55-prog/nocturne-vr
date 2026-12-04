@@ -172,15 +172,19 @@ test('brightness UI (phone): − / + in 5 steps with the limits, «Надвор�
   // in the game: the HUD has the dark backing and the bolder text
   await page.tap('#start'); await page.waitForFunction(() => window.__game.playing);
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#hud .hud-tc')).backgroundColor), 'rgba(0, 0, 0, 0.78)');
-  // the menu: Налаштування -> − turns «Надворі» off one step below the top; + back up; the hint is there
-  await page.evaluate(() => { window.__game.pauseOpen('user'); window.__game.menu.go('settings'); });
-  assert.match(await page.textContent('#pausemenu'), /Яскравість: 5\/5/);
-  assert.match(await page.textContent('#pausemenu'), /яскравість телефона на максимум/);
-  await fingerPressEl(page, cdp, '#pausemenu .pm-row .step >> nth=0');
-  assert.match(await page.textContent('#pausemenu'), /Яскравість: 4\/5/);
+  // the menu: the pause's «Налаштування» -> − turns «Надворі» off one step below the top; «Граю надворі» back on; the hint is there.
+  // Since f69420e («one settings screen, menu = pause») the pause opens the menu's own settings page over the game
+  // (body.set-over-pause): the same rows as above, not a page of the pause's own
+  await page.evaluate(() => window.__game.pauseOpen('user'));
+  await fingerPressEl(page, cdp, '#pausemenu .pm-btn:text-is("Налаштування")');
+  await page.waitForFunction(() => document.body.classList.contains('set-over-pause') && !document.querySelector('#overlay section[data-page="settings"]').hidden);
+  assert.match(await page.textContent('#brightrow'), /Яскравість: 5\/5/);
+  assert.match(await page.textContent('#brighthint'), /яскравість телефона на максимум/);
+  await fingerPressEl(page, cdp, '#brightdn');
+  assert.match(await page.textContent('#brightrow'), /Яскравість: 4\/5/);
   assert.deepEqual([(await st()).outdoor, await page.evaluate(() => document.body.classList.contains('outdoor'))], [false, false]);
-  await fingerPressEl(page, cdp, '#pausemenu .pm-btn:text-is("Граю надворі")');
-  assert.match(await page.textContent('#pausemenu'), /Граю надворі: увімк/);
+  await fingerPressEl(page, cdp, '#outdoorbtn');
+  assert.equal(await page.textContent('#outdoorbtn'), 'Граю надворі: увімк');
   assert.equal(await page.evaluate(() => document.body.classList.contains('outdoor')), true);
   assert.deepEqual(errors, []);
   await ctx.close();
