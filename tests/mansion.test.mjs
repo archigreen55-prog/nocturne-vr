@@ -640,7 +640,8 @@ test('mansion (M5): the board\'s «Карта» page lists both maps, the other 
   await p2.waitForFunction(() => window.__game.board.buttons.some((x) => x.id === 'map:mansion'), null, { timeout: 15000, polling: 100 }).catch(() => {});
   const main = await p2.evaluate(() => window.__game.board.buttons.map((x) => ({ id: x.id, enabled: x.enabled, label: x.label })));
   const m2 = main.find((x) => x.id === 'map:mansion');
-  assert.ok(m2 && !m2.enabled && /🔒 8★ \(є 0\)/.test(m2.label), `main site: ${JSON.stringify(main)}`);
+  // texts stage В (3420e2f): a lock says what is left — 8★ needed, none yet: «Ще 8★ у попередніх будинках» (was «8★ (є 0)»)
+  assert.ok(m2 && !m2.enabled && /🔒 Ще 8★ у попередніх будинках/.test(m2.label), `main site: ${JSON.stringify(main)}`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
