@@ -276,10 +276,13 @@ test('guard: the guard\'s phone by finger (Pixel landscape) — grey «Викл�
   await vg.page.waitForFunction(() => window.__game.inVR, null, { timeout: 10000 });
   await vh.page.evaluate(() => { window.__game.playing = true; window.__game.player.teleport(-4, 1.6, 0); });
   await wait(vg.page, 800);
+  // the headset's buttons are read in its frames (slow here: two pages draw in software, the guest in stereo): the press is held,
+  // and let go, for two of them too, not only for the milliseconds — on GitHub's machines 300 ms passed with no frame at all
+  const xrFrames = (n) => vg.page.evaluate((n) => new Promise((r) => { const s = window.__game.renderer.xr.getSession(); let k = 0; const f = () => (++k >= n ? r() : s.requestAnimationFrame(f)); s.requestAnimationFrame(f); }), n);
   await vg.page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('a-button', 1));
-  await wait(vg.page, 300);
+  await wait(vg.page, 300); await xrFrames(2);
   await vg.page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('a-button', 0));
-  await wait(vg.page, 200);
+  await wait(vg.page, 200); await xrFrames(2);
   assert.equal(await vg.page.evaluate(() => window.__game.flashText), 'Спершу треба когось побачити', 'A is the guard\'s button in VR');
   await vg.page.evaluate(() => window.__game.renderer.xr.getSession().end());
   assert.deepEqual(vh.errors, []);
