@@ -441,11 +441,17 @@ test('campaign v2 (г): «Кабінет» (level 8) — the laptop is the goal,
     g.sim(25, 1 / 30);
     const V = g.guards[0], Z = g.guards[1];
     for (const z of g.guards.slice(1)) z.update = () => null;
+    // Zhora stands still in his guard room upstairs: this is about Valera. The breaker sends the nearest guard going about its business
+    // (distract.js sendToBreaker: the distance, a floor counted as 8 m); Valera's desk is 10.9 m from it. Where Zhora's
+    // round (its order is random) has taken him after 25 s he can be nearer: still on the ground floor or the stairs,
+    // or upstairs right above the boiler room. Then the breaker took him, frozen he never went, and Valera kept his
+    // seat (GitHub, once: «claimed false, sitting true»; here, Zhora put at four such spots: 4 of 4).
+    Z.x = -10.3; Z.z = -9; Z.y = 3;
     out.post = { sitting: V.sitting, x: +V.x.toFixed(1), z: +V.z.toFixed(1) };
     const br = g.devices.list.find((d) => d.kind === 'breaker');
     const { useDevice } = await import('./src/systems/distract.js');
     g.player.teleport(-0.2, -4.0, 0); g.sim(0.1); useDevice(br); g.player.teleport(15, -9, 0); g.sim(9, 1 / 30);   // flip it, step away to the alley
-    out.away = { claimed: br.claimed === V, sitting: V.sitting, d: +Math.hypot(V.x - 9.6, V.z + 9.6).toFixed(1) };
+    out.away = { claimed: br.claimed === V, by: br.claimed === Z ? 'Zhora' : br.claimed ? 'other' : null, sitting: V.sitting, d: +Math.hypot(V.x - 9.6, V.z + 9.6).toFixed(1) };
     out.laptop = g.loot.items.find((i) => i.id === 'm_laptop').takeable;
     const trail = [];
     for (let i = 0; i < 16; i++) { g.sim(5, 1 / 30); trail.push(`${V.state}:${V.sitting ? "s" : ""}${V.x.toFixed(1)},${V.z.toFixed(1)}:${V.queue[0] ? V.queue[0].type + "/" + (V.queue[0].to || []).join("|") + "/" + V.timer.toFixed(0) : "-"}`); }
