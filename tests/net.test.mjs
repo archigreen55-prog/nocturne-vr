@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { newContext, ROOT } from './harness.mjs';
-import { browser, open, test, base, preview, LAND, UA, fingerPressEl, quickTap } from './runner.mjs';
+import { browser, open, test, base, preview, LAND, UA, fingerPressEl, quickTap, hostHasGuest } from './runner.mjs';
 
 const wait = (page, ms) => page.waitForTimeout(ms);
 // real time passes (the network) while the game steps (its clock): n steps of 1/72 s, 20 ms apart
@@ -117,6 +117,8 @@ test('net: two tabs — the guest joins from the link, the guard sees and catche
   // 2b. plan 2026-11-19: the guest on the street behind the north wall asks for the dacha's big vase — the host says no
   const vase = await guest.page.evaluate(() => { const g = window.__game; g.player.teleport(4.3, -14.75, Math.PI); return g.loot.items.findIndex((x) => x.id === 'vase'); });
   await run(pages, 0.6);
+  // the host has the guest there (tests/runner.mjs hostHasGuest): its no is for the wall, not for where the guest was
+  assert.ok(await hostHasGuest(host.page, guest.page, () => run(pages, 0.1)) <= 0.5, 'the host has the guest behind the wall');
   await guest.page.evaluate(async (i) => { const { G } = await import('./src/systems/state.js'); G.netIntent('take', { i }); }, vase);
   await run(pages, 0.8);
   assert.equal(await host.page.evaluate((i) => window.__game.loot.items[i].netHolder || '', vase), '', 'not through the wall');
@@ -130,6 +132,7 @@ test('net: two tabs — the guest joins from the link, the guard sees and catche
     return window.__item;
   });
   await run(pages, 0.6);
+  await hostHasGuest(host.page, guest.page, () => run(pages, 0.1));   // the host has the guest by the item (runner.mjs)
   await guest.page.evaluate(async (i) => { const { G } = await import('./src/systems/state.js'); G.netIntent('take', { i }); }, item);
   await run(pages, 0.8);
   const held = await Promise.all([

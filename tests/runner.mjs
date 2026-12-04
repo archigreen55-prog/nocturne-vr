@@ -51,6 +51,19 @@ export async function open(ctx, url) {
   await page.waitForFunction(() => window.__game, null, { timeout: 90000, polling: 200 });
   return { page, errors };
 }
+// Friends (?net=local): the host judges a guest's request (take an item, a grab) by its own picture of where that guest is,
+// which it moves in its own step from the guest's messages. A busy page reads those late and in one batch, the request with
+// them: right after a test moves a guest (teleport) the request is judged by where the guest was (coop Р1-C, 2026-12-04).
+// A real player walks there and the picture keeps up; a test waits until the host has the guest where the guest stands.
+// step(): the test's own step of both pages. Returns the host's distance (m) from where the guest is.
+export async function hostHasGuest(hostPage, guestPage, step, within = 0.5, tries = 40) {
+  const at = await guestPage.evaluate(() => { const h = window.__game.player.head; return [h.x, h.z]; });
+  for (let k = 0; ; k++) {
+    const d = await hostPage.evaluate(([x, z]) => Math.min(...window.__game.net.state().remotes.map((r) => Math.hypot(r.x - x, r.z - z))), at);
+    if (d <= within || k >= tries) return +d.toFixed(2);
+    await step();
+  }
+}
 // A reload the way open() loads: domcontentloaded and up to 90 s for window.__game (a reload's full «load» under
 // the whole run's load took over Playwright's 30 s default: the «saving» test, plan 2026-11-19 task 3)
 export async function reloadGame(page) {

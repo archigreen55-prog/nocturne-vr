@@ -7,7 +7,7 @@
 // in hand. These pages run the campaign (`campaign: true`); the classic test game keeps the old rules.
 import assert from 'node:assert/strict';
 import { newContext } from './harness.mjs';
-import { browser, open, test, base, LAND, preview } from './runner.mjs';
+import { browser, open, test, base, LAND, preview, hostHasGuest } from './runner.mjs';
 
 async function camp(url = base, { stars = null, stars2 = null, wallet = null, phone = false } = {}) {
   const ctx = await newContext(browser, phone ? LAND : {}, { menu: true });
@@ -406,6 +406,7 @@ test('campaign v2 (в): with friends the guest lowers the clock — the host dec
   await host.page.evaluate(() => { const g = window.__game; g.level.doors.find((d) => d.window).openTo(4.0, -13.3, 1.2, 0.3); });
   await guest.page.evaluate(() => { const g = window.__game; g.player.teleport(2.4, -13.0, 0); g.sim(0.1); });
   await run(0.6);
+  await hostHasGuest(host.page, guest.page, () => run(0.1));   // the host has the guest by the clock (runner.mjs)
   await guest.page.evaluate(async () => { const g = window.__game, { G } = await import('./src/systems/state.js'); G.netIntent('take', { i: g.loot.items.findIndex((i) => i.id === 'clock') }); });
   await run(0.8);
   const holds = await guest.page.evaluate(() => { const g = window.__game; return !!(g.hands.desk && g.hands.desk.id === 'clock'); });
