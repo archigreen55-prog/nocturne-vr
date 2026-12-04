@@ -15,9 +15,11 @@ export const net = {
   },
   stun: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'],
   // W8c: the Worker that hands out short-lived TURN permissions (tools/turn-worker/, Cloudflare). Asked only
-  // from the game's site (the Worker refuses other pages); no answer in turnTimeout s = STUN only, as before
+  // from the game's sites (the Worker refuses other pages); no answer in turnTimeout s = STUN only, as before.
+  // itch.io (2026-12-04): its file servers are asked too, but the Worker answers them only once its own list
+  // has them (tools/turn-worker/worker.js ORIGIN); until then: refused at once, STUN only, as before
   turnWorker: 'https://nocturne-turn.archigreen55.workers.dev/',
-  turnOrigin: 'https://archigreen55-prog.github.io',
+  turnOrigin: ['https://archigreen55-prog.github.io', 'https://html-classic.itch.zone', 'https://html.itch.zone'],
   turnTimeout: 3,
   // how often (per second)
   poseHz: 20,                  // a guest -> the host: where it is, how it moves, its microphone

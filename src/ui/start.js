@@ -4,6 +4,7 @@ import { LEVELS, adjustAllowed } from '../audio/mic.js';
 import { runCalibration, verifyMic } from '../audio/calibrate.js';
 import { deniedHelp, promptHelp, HOLD_TEXT, IOS_SOUND } from '../audio/micHelp.js';
 import { bindPress } from './press.js';
+import { EMBEDDED, ownTabUrl } from '../platform/embed.js';
 import { S } from '../i18n/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +18,8 @@ export function setupStartScreen({ mic, onPlay, onMicOn, onChange, phone = false
   const ios = dev && (dev.device === 'iPhone' || dev.device === 'iPad');
   if (phone) $('michold').textContent = HOLD_TEXT;
   if (ios) { $('iosnote').textContent = IOS_SOUND; $('iosnote').hidden = false; }
+  // in a frame of another page (itch.io): the way out to a tab of its own, in the menu's foot and by the microphone
+  if (EMBEDDED) { for (const id of ['owntab', 'embedopen']) $(id).href = ownTabUrl(); $('owntab').hidden = false; }
 
   function showState() {
     const s = mic.state;
@@ -27,9 +30,15 @@ export function setupStartScreen({ mic, onPlay, onMicOn, onChange, phone = false
     calBtn.textContent = mic.calibrated ? S.start.recalibrate() : S.start.calibrate();
     if (phone) $('verifybtn').disabled = s !== 'on' || calibrating || mic.noMic || !mic.calibrated;
     // permission help: refused -> where to allow it; not asked yet -> what the dialogs will be
-    const help = mic.noMic ? '' : s === 'denied' || mic.permission === 'denied' ? deniedHelp(dev) : s !== 'on' && phone ? promptHelp(dev) : '';
-    $('michelp').textContent = help;
-    $('michelp').style.color = s === 'denied' || mic.permission === 'denied' ? '#ffb347' : '';
+    const refused = s === 'denied' || mic.permission === 'denied';
+    const help = mic.noMic ? '' : refused ? deniedHelp(dev) : s !== 'on' && phone ? promptHelp(dev) : '';
+    // in a frame (itch.io) a refusal is most often the frame's, not the player's: a tab of its own asks afresh
+    // (not when there is no microphone at all, or another app holds it: a tab of its own would not help)
+    const blocked = EMBEDDED && !mic.noMic && (refused || (s === 'none' && mic.error !== S.mic.err.notFound && mic.error !== S.mic.err.busy));
+    $('michelp').textContent = blocked ? S.embed.blocked : help;
+    $('michelp').style.color = refused || blocked ? '#ffb347' : '';
+    $('embednote').hidden = !EMBEDDED || mic.noMic || s === 'on';
+    $('embednote').firstElementChild.hidden = blocked;   // the long line only before a refusal: then michelp says it
     // things to redo: another microphone / headphones, a calibration from before the "game sounds" step
     const notes = [];
     if (s === 'on' && mic.deviceChanged) notes.push(S.start.note.deviceChanged);
