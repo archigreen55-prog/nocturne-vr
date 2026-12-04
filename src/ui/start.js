@@ -1,6 +1,6 @@
 // Start screen (2D, before Enter VR): microphone permission, calibration and a live level meter.
 // Asking here matters: inside an immersive session the permission dialog may not be reachable.
-import { LEVELS, adjustAllowed } from '../audio/mic.js';
+import { LEVELS, adjustAllowed, barEdges } from '../audio/mic.js';
 import { runCalibration, verifyMic } from '../audio/calibrate.js';
 import { deniedHelp, promptHelp, HOLD_TEXT, IOS_SOUND } from '../audio/micHelp.js';
 import { bindPress } from './press.js';
@@ -43,7 +43,7 @@ export function setupStartScreen({ mic, onPlay, onMicOn, onChange, phone = false
     else if (s === 'pending') state.textContent = S.start.state.pending;
     else state.textContent = mic.calibrated ? S.micState.willStart : S.start.state.ask;   // Б1: a set-up microphone opens on «Грати»
     const z = (id, a, b, color) => { const e = $(id); e.style.left = a * 100 + '%'; e.style.width = (b - a) * 100 + '%'; e.style.background = color; };
-    const pw = mic.barPos(mic.whisperDb), ps = mic.barPos(mic.shoutDb);
+    const { whisper: pw, shout: ps } = barEdges();   // fixed zones (plan 2026-12-01-mic-bar-fixed-zones)
     z('zq', 0, pw, '#1f3b2b'); z('zn', pw, ps, '#3f3a1c'); z('zs', ps, 1, '#4a1c1c');
     $('tw').style.left = pw * 100 + '%'; $('ts').style.left = ps * 100 + '%';
     $('shoutrow').style.display = s === 'on' && !mic.noMic ? 'block' : 'none';

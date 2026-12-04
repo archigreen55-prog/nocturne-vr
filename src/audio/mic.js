@@ -13,6 +13,9 @@ import { NoiseFloor } from './noiseFloor.js';
 const RATE = 30;               // analyses per second
 const ATTACK = 0.05, RELEASE = 0.3;
 const SHOUT_HOLD = 0.8;        // s the shout label stays after the peak
+const FLOOR_LOG = 5;           // s of the live floor kept for the report's wobble
+// the level bar's fixed zone edges (0..1): the end of ШЕПІТ and of ГОЛОС — the same on every screen, never moving
+export function barEdges() { const B = CFG.mic.bar; return { whisper: B.quiet, shout: B.quiet + B.voice }; }
 const DEFAULT_CAL = { floor: -62, normal: -32 };
 // the calibration's format: 1 = measured in the speech band. An older one (the whole sound) is asked to be redone
 // once; until then the game works from the live floor with the standard distances (owner's decision Р-Ш2 = А)
@@ -392,6 +395,9 @@ export class Mic {
     const learn = !this.collect && !this.hold && !shouting && this.db > -95 && !(this.gameInMic > this.nf.db + 3);
     this.nf.update(this.t, step, this.db, learn);
     if (this.nf.db < -95) this.nf.db = -95;
+    const L = this.floorLog || (this.floorLog = { t: [], f: [], e: [] });
+    L.t.push(this.t); L.f.push(this.nf.db); L.e.push(this.env);
+    while (L.t.length && L.t[0] < this.t - FLOOR_LOG) { L.t.shift(); L.f.shift(); L.e.shift(); }
     this.speechSigns();
     // "microphone covered?" (phone): far under your silence for a while
     if (this.coverHint && this.personal) {
@@ -491,10 +497,28 @@ export class Mic {
 
   setNoMic(v) { this.noMic = !!v; saveSetting('nomic', this.noMic); }
 
-  // 0..1 position of a dB value on the level bar (the live floor - 10 .. shout + 12)
+  // 0..1 position of a dB value on the level bar (plan 2026-12-01-mic-bar-fixed-zones): piecewise onto the fixed
+  // zones (barEdges()). 0 = the live floor (audio/noiseFloor.js: this.nf.db) + CFG.mic.bar.deadBand; the voice
+  // boundary in effect (whisperEff) = the end of ШЕПІТ; the shout threshold in effect (shoutEff) = the end of ГОЛОС;
+  // shoutSpan dB over it = 1. The thresholds are the ones the game judges by — only the drawing is fixed.
   barPos(db) {
-    const lo = this.floorDb - 10, hi = this.shoutDb + 12;
-    return Math.min(1, Math.max(0, (db - lo) / (hi - lo)));
+    if (!Number.isFinite(db)) return 0;
+    const B = CFG.mic.bar, E = barEdges(), w = this.whisperEff, s = Math.max(this.shoutEff, w + 1);
+    const lo = Math.min(this.nf.db + B.deadBand, w - 1);   // a floor at or over the boundary: a 1 dB first segment
+    let p;
+    if (db <= lo) p = 0;
+    else if (db < w) p = E.whisper * (db - lo) / (w - lo);
+    else if (db < s) p = E.whisper + (E.shout - E.whisper) * (db - w) / (s - w);
+    else p = E.shout + (1 - E.shout) * Math.min(1, (db - s) / B.shoutSpan);
+    return Math.min(1, Math.max(0, p));
+  }
+  // the live floor's wobble over the last floorLog s (the debug report: to tune CFG.mic.bar.deadBand from a real test)
+  get floorWobble() {
+    const L = this.floorLog;
+    if (!L || !L.f.length) return null;
+    let fMin = Infinity, fMax = -Infinity, eMin = Infinity, eMax = -Infinity;
+    for (let i = 0; i < L.f.length; i++) { fMin = Math.min(fMin, L.f[i]); fMax = Math.max(fMax, L.f[i]); eMin = Math.min(eMin, L.e[i]); eMax = Math.max(eMax, L.e[i]); }
+    return { secs: +(L.t[L.t.length - 1] - L.t[0]).toFixed(1), floorDb: +(fMax - fMin).toFixed(1), levelDb: +(eMax - eMin).toFixed(1), levelOverFloorMaxDb: +(eMax - this.nf.db).toFixed(1) };
   }
 }
 
