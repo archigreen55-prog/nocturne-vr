@@ -106,14 +106,14 @@ test('privacy page: linked from the start screen and the menu; microphone on the
   await pp.waitForLoadState();
   assert.match(await pp.title(), /політика приватності/);
   await ctx.close();
-  // the phone menu: Налаштування -> «Політика приватності»
+  // the phone pause: since f69420e (one settings screen) it has no settings page of its own — «Налаштування» opens the
+  // menu's settings page over the game, and «Перенести прогрес» is on its «Ще» page; the privacy link is the menu's (above)
   const { ctx: c2, page: p2, cdp } = await playPhone();
-  await p2.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; window.__game.pauseOpen('user'); window.__game.menu.go('settings'); });
-  await fingerPressEl(p2, cdp, '#pausemenu .pm-btn:text-is("Політика приватності")');
-  assert.deepEqual(await p2.evaluate(() => window.__opened), ['privacy.html']);
-  // and «Прогрес: код» from the menu opens the start screen's block
-  await p2.evaluate(() => { window.__game.menu.go('settings'); });
-  await fingerPressEl(p2, cdp, '#pausemenu .pm-btn:text-is("Перенести прогрес")');
+  await p2.evaluate(() => { window.__game.pauseOpen('user'); document.body.classList.remove('pages-all'); });
+  await fingerPressEl(p2, cdp, '#pausemenu .pm-btn:text-is("Налаштування")');
+  await p2.waitForFunction(() => document.body.classList.contains('set-over-pause') && !document.querySelector('#overlay section[data-page="settings"]').hidden);
+  await fingerPressEl(p2, cdp, '#overlay section[data-page="settings"] [data-go="more"]');
+  await fingerPressEl(p2, cdp, '#progbtn');
   await p2.waitForFunction(() => !document.getElementById('progress').hidden && document.getElementById('overlay').style.display !== 'none');
   await c2.close();
 });
