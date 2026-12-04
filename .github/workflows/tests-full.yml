@@ -6,8 +6,6 @@
 name: Tests (full)
 
 on:
-  push:
-    branches: ['claude/nocturne-test-reliability-e81sxt']   # TEMPORARY: measures this branch on GitHub's machines; removed before review
   workflow_dispatch:
     inputs:
       shards:
@@ -32,9 +30,9 @@ on:
 permissions:
   contents: read
 
-concurrency:              # a newer push to the same branch replaces the run (a run started by hand is never cut short)
-  group: full-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+concurrency:              # one full run per branch at a time: a second one started by hand waits, none is cut short
+  group: full-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   plan:

@@ -45,6 +45,18 @@ export const QUARANTINE = [
       + 'humanGuard.js nearThief() was false in the one step that took the tap. In that step net.js hides a friend not heard '
       + 'from for peerLostAfter (3 s), which a page whose frames stall there could hit; not proven. The message now records the '
       + 'guest\'s picture of the others at the moment it sends (lost, drawn, where, ms since heard): to look into with it' },
+  { file: 'guard', name: 'guard: the host plays the guard', since: '2026-12-04', where: 'ci',
+    reason: 'on GitHub\'s machines main\'s own run failed it too, the same way (2 runs of 10 there; here it passes): the host\'s '
+      + 'call worked (the alarm, «Центральна») but its line «Сторож викликав Центральну!» was already replaced by «Оля: зв\'язок…»: '
+      + 'the host had not heard the guest for peerLostAfter (3 s, net.js, on the host\'s wall clock). The same 3 s as in the '
+      + 'entry above (the guard\'s phone by finger); whose stall it is (the guest\'s frames, or the host\'s own while it judges) is not found' },
+  { file: 'net', name: 'net: the host presses «Почати»', since: '2026-12-04', where: 'ci',
+    reason: 'on GitHub\'s machines the third page (the late guest) did not load in 90 s (page.goto, the runner\'s own gate) in 2 '
+      + 'runs of 10; here it passes. A third page beside two that draw in software: the machine, not the check; not found why so long' },
+  { file: 'mic', name: 'phone: after a call the microphone comes back on Продовжити', since: '2026-12-04', where: 'ci',
+    reason: 'on GitHub\'s machines main\'s own run failed it too (2 runs of 10 there; here it passes): «Ти змінив мікрофон чи '
+      + 'навушники» did not reach the HUD line within 5 s on the wall (mic.test.mjs:343). tests/mic.test.mjs is changed by the open '
+      + 'PR #46: to wait in the game\'s time there after it is merged' },
   { file: 'mic-noise', name: 'street WAV: talking over the wind is «ГОЛОС»', since: '2026-12-04', where: 'ci',
     reason: 'the test finds where the 14.5 s recording is in its loop from the shout\'s rise in m.db, which the game updates on '
       + 'its frames; with GitHub\'s slow frames that clock was off by more than the windows\' 0.6 s margins (1 run of 2: the '
