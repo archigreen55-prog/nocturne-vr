@@ -290,21 +290,26 @@ test('street WAV: talking over the wind is «ГОЛОС», a shout is «КРИК
   const cdp = await ctx.newCDPSession(page);
   await micOn(page, cdp);
   // two loops of the 14.5 s recording: what each level was while each part played (by the loop's clock)
+  // The loop's clock is found from m.db, which the game updates on its frames (at most 30 a second, a few on a slow
+  // machine): it trails the sound, so a part's samples can be counted up to a few frames early. The street's window
+  // ends 0.6 s before the talk begins, as every other window keeps 0.6 s from the part next to it (seen on a busy
+  // machine: one «ГОЛОС» sample in the street's window, right where the talk starts).
   const o = await page.evaluate(async () => {
-    const m = window.__game.mic, parts = { street: [0, 5], talk: [5.6, 8], gap: [8.6, 10], shout: [10, 11.5], after: [12.3, 14.5] };
+    const m = window.__game.mic, parts = { street: [0, 4.4], talk: [5.6, 8], gap: [8.6, 10], shout: [10, 11.5], after: [12.3, 14.5] };
     const out = Object.fromEntries(Object.keys(parts).map((k) => [k, { quiet: 0, normal: 0, shout: 0 }]));
     // the loop's start: the first sharp rise of the shout (the loudest moment)
     const t0 = performance.now();
     let base = null, prev = -100;
+    const voiceAt = [];   // where in the loop a voice was counted in the street's window (if it ever is)
     while (performance.now() - t0 < 32000) {
       await new Promise((r) => setTimeout(r, 30));
       if (base === null && prev < -14 && m.db > -11) base = (performance.now() - t0) / 1000 - 10;
       prev = m.db;
       if (base === null) continue;
       const lt = (((performance.now() - t0) / 1000 - base) % 14.5 + 14.5) % 14.5;
-      for (const [k, [a, b]] of Object.entries(parts)) if (lt >= a && lt < b) out[k][m.level]++;
+      for (const [k, [a, b]] of Object.entries(parts)) if (lt >= a && lt < b) { out[k][m.level]++; if (k === 'street' && m.level !== 'quiet') voiceAt.push(+lt.toFixed(2)); }
     }
-    return { out, base, floor: +m.floorDb.toFixed(1), whisperDb: +m.whisperDb.toFixed(1), shoutDb: +m.shoutDb.toFixed(1) };
+    return { out, voiceAt, base, floor: +m.floorDb.toFixed(1), whisperDb: +m.whisperDb.toFixed(1), shoutDb: +m.shoutDb.toFixed(1) };
   });
   const J = JSON.stringify(o);
   assert.ok(o.out.talk.normal > 0, `talking over the street is a voice (a slow machine samples it only a few times) ${J}`);
