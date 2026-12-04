@@ -33,7 +33,7 @@ test('progress code: export (copied by finger) -> wiped storage -> import -> sta
   const code = await page.inputValue('#progcode');
   assert.match(code, /^NOC1-[A-Za-z0-9_-]+-[0-9a-z]+$/);
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), code, 'copied inside the tap');
-  assert.match(await page.textContent('#prognote'), /Код скопійовано \(\d+ запис/);
+  assert.match(await page.textContent('#prognote'), /^Код скопійовано\. На іншому пристрої: «Перенести прогрес» → «Вставити код»\.$/);   // texts stage В (3420e2f): no count of records
   const before = await stored(page);
   // another device: nothing saved
   await page.evaluate(() => localStorage.clear());
