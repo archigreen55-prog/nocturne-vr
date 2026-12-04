@@ -33,4 +33,8 @@ export const QUARANTINE = [
     reason: 'on GitHub\'s machines the knocks in the recording went over the shout threshold (3 times) in 1 run of 2; here '
       + 'it passes. The recording is played in real time to a busy page. tests/mic.test.mjs is changed by the open PR #46 (the '
       + 'mic bar): to look into after it is merged' },
+  { file: 'mic-noise', name: 'street WAV: talking over the wind is «ГОЛОС»', since: '2026-12-04', where: 'ci',
+    reason: 'the test finds where the 14.5 s recording is in its loop from the shout\'s rise in m.db, which the game updates on '
+      + 'its frames; with GitHub\'s slow frames that clock was off by more than the windows\' 0.6 s margins (1 run of 2: the '
+      + 'voice was counted in the gap after the talk, none in the talk). Needs a loop clock from the sound itself, not wider windows' },
 ];
