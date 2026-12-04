@@ -6,9 +6,6 @@
 name: Render trailer shots
 
 on:
-  push:                       # TEMPORARY: GitHub lists a workflow that is not on main only once it has run; removed in the next commit
-    branches: [ccr-86dca5bd-046dfl]
-    paths: ['.github/workflows/trailer.yml']
   workflow_dispatch:
     inputs:
       shots:
