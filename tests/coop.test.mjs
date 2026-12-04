@@ -269,7 +269,7 @@ test('coop (Б9): a guest in VR (IWER Quest 3) — the host closed the game: a l
 // assumed a frame comes at once; on GitHub's machines a frame of two pages drawing in software takes about as long as them
 // a guest's pause takes effect in its own frame (net.js guestPresence sends «away» / «back» there): wait until the guest has
 // sent it, not a fixed time. Two frames or 1 s were not always enough on GitHub (the host never heard «away», 1 run of 3:
-// two pages of one browser share its main thread there, and a frame can come seconds late). Returns how long it took
+// two or three pages draw in software at once there, and a page's frame can come seconds late). Returns how long it took
 const setPaused = (page, v) => page.evaluate(async (v) => {
   const { G } = await import('./src/systems/state.js'), t0 = performance.now(); G.paused = v;
   let frames = 0;
