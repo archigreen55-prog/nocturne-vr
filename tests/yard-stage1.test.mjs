@@ -1,6 +1,7 @@
 // The dacha's yard, stage 1 (claude/dacha-yard-stage1): cover by the porch (a barrel, crates), the gate as a door,
 // puddles that splash, the place's sounds under the microphone rule, level 0's guide.
 import assert from 'node:assert/strict';
+import { installBusMeter } from './busMeter.mjs';
 import { newContext } from './harness.mjs';
 import { browser, open, test, base } from './runner.mjs';
 
@@ -144,12 +145,13 @@ test('yard stage 1: the microphone rule — no microphone: full volume and the a
 
 test('yard stage 1: new sounds are quiet on the shared bus — a splash is under the patrol step of the calibration (and 5 dB lower again at the speaker rule), the ambience is far under it and fades in; the ambience is silent when the rule says speaker; the system plays nothing off the dacha', async () => {
   const ctx = await newContext(browser);
+  await ctx.addInitScript(installBusMeter);
   const { page, errors } = await open(ctx, base + '?map=dacha');
   const r = await page.evaluate(async () => {
     const A = await import('./src/audio/audio.js'), P = await import('./src/audio/placeSfx.js'), g = window.__game;
     const c = A.unlockAudio(); await new Promise((x) => setTimeout(x, 300));
     const out = { state: c && c.state };
-    const lvl = async (fn, ms) => { fn(); let m = -100, sum = 0, n = 0; const t0 = performance.now(); while (performance.now() - t0 < ms) { const d = A.gameBusDb(); if (d > m) m = d; sum += Math.pow(10, d / 10); n++; await new Promise((x) => setTimeout(x, 8)); } return { peak: m, mean: 10 * Math.log10(sum / n + 1e-12) }; };
+    const lvl = (fn, ms) => window.__busMeter.measure(fn, ms);   // { peak, mean } of gameBusDb(), on the audio thread (tests/busMeter.mjs)
     const v = new A.Voice3D(1, false);
     out.step = await lvl(() => A.playStep(v, 1), 400);
     out.splash = await lvl(() => P.playSplash({ x: 0, y: 0.05, z: 1 }, 1, 1), 500);
