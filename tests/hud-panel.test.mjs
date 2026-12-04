@@ -147,16 +147,18 @@ test('the main card does not jump: re-picked at most once a second', async () =>
   const { ctx, page, errors } = await playPhone(SMALL);
   await stage(page, [{ id: 'valera', name: 'Валера' }]);
   // two equally calm guards; the real one (Petrovych) is nearer
-  const put = (near, far) => set(page, (G, g, a) => { const h = g.player.head; G.guards[a.near].x = h.x + 2; G.guards[a.near].z = h.z; G.guards[a.far].x = h.x + 9; G.guards[a.far].z = h.z; G.guards[a.near].y = G.guards[a.far].y = g.player.floorY || 0; }, { near, far });
-  await put(0, 1);
-  await set(page, (G) => { G.cardGuardT = 0; });
-  await until(page, () => document.querySelector('#hud .gsus-name').textContent !== '' && document.querySelectorAll('#hud .gsus .gmini:not(.gone)').length === 1);
+  // the guards moved and the panel's timer set in one step (no panel tick in between); window.__panelG: the state, to see the panel's tick
+  const put = (near, far, t) => set(page, (G, g, a) => { const h = g.player.head; G.guards[a.near].x = h.x + 2; G.guards[a.near].z = h.z; G.guards[a.far].x = h.x + 9; G.guards[a.far].z = h.z; G.guards[a.near].y = G.guards[a.far].y = g.player.floorY || 0; G.cardGuardT = a.t; window.__panelG = G; }, { near, far, t });
+  await put(0, 1, 0);
+  // the re-pick is the panel's next tick (10 Hz of game time): it sets the timer back to a full second and writes the card in
+  // the same tick. Until then the card still shows the pick from before the guards moved (the real guard's start is random:
+  // Valera could be the nearer one then) — waiting only for «a name is shown» read that old pick (failed on GitHub's machines)
+  await until(page, () => window.__panelG.cardGuardT > 0 && document.querySelector('#hud .gsus-name').textContent !== '' && document.querySelectorAll('#hud .gsus .gmini:not(.gone)').length === 1);
   const mainName = () => E(page, () => document.querySelector('#hud .gsus-name').textContent);
   const first = await mainName();
   assert.notEqual(first, 'Валера', 'the real guard is the main one while he is nearer');
   // Valera comes clearly nearer; the timer has just been reset to a full second
-  await put(1, 0);
-  await set(page, (G) => { G.cardGuardT = 1; });
+  await put(1, 0, 1);
   await E(page, () => { window.__t0 = performance.now(); });
   await page.waitForTimeout(300);   // the panel's timer counts frames (10 Hz), so this is wall time: it is still running
   assert.equal(await mainName(), first, 'it did not jump at once');
