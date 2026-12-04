@@ -355,7 +355,7 @@ test('coop (Б2): the connection died during the call — the guest opens the sa
 test('coop (Б2): Р1-C — after awayDropAfter its item falls where it stood; nobody holds it any more', async () => {
   const ctx = await newContext(browser, { viewport: { width: 1000, height: 700 } });
   // awayDropAfter counts the host's wall clock (a call goes on whether frames come or not): 10 s, so the check «at first»
-  // comes well inside it (with 4 s it came after the drop on GitHub's machines once: the guest's frames and a busy host's step)
+  // comes well inside it (with 4 s it came after the drop once on GitHub, where a page's frames can stall for seconds)
   const { host, guest, pages } = await roundOfTwo(ctx, '838383', { hostCfg: { awayDropAfter: 10 } });
   const item = await guest.page.evaluate(() => {
     const g = window.__game, it = g.loot.items.find((x) => x.takeable && !x.twoHanded && !x.throwable && !x.trap && !x.heavy && !x.prop);
@@ -382,15 +382,19 @@ test('coop (Б2): Р1-C — after awayDropAfter its item falls where it stood; n
   const took = await host.page.evaluate((i) => { const g = window.__game, it = g.loot.items[i], s = g.net.state(), r = s.remotes[0] || {};
     return { holder: it.netHolder || '', state: it.state, away: r.away, lost: r.lost, intents: s.stats.intents, paused: g.paused }; }, item);
   assert.ok(took.holder.startsWith('p'), `the guest holds it (the host before the take, after it): ${JSON.stringify({ pre, took })}`);
-  const tAway = Date.now();
+  // the host counts awayDropAfter from the moment it hears «away» (net.js awaySince, its own clock); the guest sends it in its
+  // own frame, which on GitHub came seconds late. Both checks are timed on the host's clock from that moment
   await setPaused(guest.page, true);
+  const awayAt = await (await host.page.waitForFunction(() => { const r = window.__game.net.state().remotes[0]; return !!r && r.away && performance.now(); }, null, { timeout: 30000, polling: 50 })).jsonValue();
+  const since = () => host.page.evaluate((a) => +((performance.now() - a) / 1000).toFixed(1), awayAt);
   await wait(host.page, 300);
   await run([host.page], 0.1);
   const held = await host.page.evaluate((i) => window.__game.loot.items[i].netHolder || '', item);
-  assert.ok(held.startsWith('p'), `still in its hands at first (a short call costs nothing; ${((Date.now() - tAway) / 1000).toFixed(1)} s after the pause)`);
-  await wait(host.page, Math.max(0, 10300 - (Date.now() - tAway)));   // past awayDropAfter
+  assert.ok(held.startsWith('p'), `still in its hands at first (a short call costs nothing; ${await since()} s after the host heard «away»)`);
+  await host.page.waitForFunction((a) => performance.now() - a > 10300, awayAt, { timeout: 60000, polling: 100 });   // past awayDropAfter
   await run([host.page], 1);
-  const h = await host.page.evaluate((i) => { const g = window.__game, it = g.loot.items[i], r = g.net.state().remotes[0]; return { holder: it.netHolder || '', held: !!it.held, takeable: it.takeable, d: Math.hypot(it.mesh.position.x - r.x, it.mesh.position.z - r.z), desk: r.desk }; }, item);
+  const h = await host.page.evaluate((i) => { const g = window.__game, it = g.loot.items[i], r = g.net.state().remotes[0]; return { holder: it.netHolder || '', held: !!it.held, takeable: it.takeable, d: Math.hypot(it.mesh.position.x - r.x, it.mesh.position.z - r.z), desk: r.desk, away: r.away, lost: r.lost }; }, item);
+  h.since = await since();
   assert.deepEqual([h.holder, h.held, h.desk, h.takeable], ['', false, null, true], JSON.stringify(h));
   assert.ok(h.d < 1.5, 'it fell where the guest stood: ' + h.d);
   await setPaused(guest.page, false);

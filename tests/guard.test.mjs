@@ -256,7 +256,11 @@ test('guard: the guard\'s phone by finger (Pixel landscape) — grey «Викл�
   await until([guest.page, host.page], () => { const P = window.__game.patrol; return Math.hypot(P.x + 4, P.z - 2.3) < 0.3; }, null, 10);
   await G(guest.page, async () => {   // what the guest asks the host for (a record only: the call goes on as before)
     const { G: S } = await import('./src/systems/state.js'), send = S.netIntent;
-    window.__sent = []; S.netIntent = (a, d) => { window.__sent.push(a); return send(a, d); };
+    window.__sent = []; S.netIntent = (a, d) => {   // with what the guest had at that moment: its picture of the others (lost, drawn, where, ms since heard)
+      const P = S.player, rs = S.netRemotes ? S.netRemotes() : [];
+      window.__sent.push({ a, rs: rs.map((r) => [r.lost, r.group.visible, +r.head.x.toFixed(2), +r.head.z.toFixed(2), Math.round(performance.now() - r.lastHeard)]), me: [+P.head.x.toFixed(2), +P.head.z.toFixed(2), +P.yaw.toFixed(2)] });
+      return send(a, d);
+    };
     const b = document.querySelector('#touch .act').getBoundingClientRect(), at = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
     window.__under = at ? `${at.tagName.toLowerCase()}${at.id ? '#' + at.id : ''}.${[...at.classList].join('.')}` : null;
   });
