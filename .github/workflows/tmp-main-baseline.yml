@@ -1,0 +1,35 @@
+# TEMPORARY (removed before review): the full test run of main as it is, once, on GitHub's machines — the «before» time
+# and which of main's failures are this machine's and which the container's. Runs only when this file changes.
+name: TEMPORARY main baseline
+
+on:
+  push:
+    branches: ['claude/nocturne-test-reliability-e81sxt']
+    paths: ['.github/workflows/tmp-main-baseline.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  main:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Full run of main
+        run: date -u; time npm test 2>&1 | tee main-full.log; date -u
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: main-full-log
+          path: main-full.log
+          retention-days: 7

@@ -32,9 +32,13 @@ on:
 permissions:
   contents: read
 
+concurrency:              # a newer push to the same branch replaces the run (a run started by hand is never cut short)
+  group: full-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       shards: ${{ steps.s.outputs.shards }}
     steps:
@@ -45,7 +49,7 @@ jobs:
 
   full:
     needs: plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04     # the pinned Playwright (1.56) installs no browser on ubuntu-latest (26.04)
     timeout-minutes: 90
     strategy:
       fail-fast: false
