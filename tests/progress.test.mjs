@@ -46,7 +46,9 @@ test('progress code: export (copied by finger) -> wiped storage -> import -> sta
   await fingerPressEl(page, cdp, '#progapply');
   assert.match(await page.textContent('#prognote'), /Код правильний/);
   assert.equal(await page.textContent('#progapply'), 'Замінити прогрес на цьому пристрої');
-  await Promise.all([page.waitForNavigation(), fingerPressEl(page, cdp, '#progapply')]);
+  // the page reloads itself: its document is enough (reopen() then waits for the game). Not its «load»: on GitHub's machines that
+  // came after more than 30 s once (the reload had happened, «domcontentloaded» and «networkidle» had fired)
+  await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), fingerPressEl(page, cdp, '#progapply')]);
   await reopen(page);
   const after = await stored(page);
   for (const k of Object.keys(PROGRESS)) assert.equal(after[k], before[k], k);
@@ -79,7 +81,7 @@ test('progress code: a cut or foreign code is refused and changes nothing; previ
   await pv.click('#progbtn'); await pv.click('#progimport');
   await pv.fill('#progcode', code);
   await pv.click('#progapply');
-  await Promise.all([pv.waitForNavigation(), pv.click('#progapply')]);
+  await Promise.all([pv.waitForNavigation({ waitUntil: 'domcontentloaded' }), pv.click('#progapply')]);   // as above
   await reopen(pv);
   const prev = await stored(pv, 'nocturne.preview.');
   assert.equal(prev['nocturne.preview.stars'], PROGRESS['nocturne.stars']);
