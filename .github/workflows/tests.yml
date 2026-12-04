@@ -33,6 +33,11 @@ jobs:
       - run: npm ci
       - name: Chromium (the build of the pinned Playwright)
         run: npx playwright install --with-deps --only-shell chromium
+      - name: Fonts as in the cloud dev container (Inter for sans-serif; tests/fonts)
+        run: |
+          sudo apt-get install -y --no-install-recommends fonts-inter
+          sudo cp tests/fonts/56-prefer-inter.conf /etc/fonts/conf.d/
+          fc-cache -f >/dev/null; fc-match sans-serif; fc-match system-ui
       - name: Smoke tests
         run: npm run smoke 2>&1 | tee smoke.log; exit ${PIPESTATUS[0]}
         env:

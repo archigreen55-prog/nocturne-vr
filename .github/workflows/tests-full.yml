@@ -66,6 +66,11 @@ jobs:
       - run: npm ci
       - name: Chromium (the build of the pinned Playwright)
         run: npx playwright install --with-deps --only-shell chromium
+      - name: Fonts as in the cloud dev container (Inter for sans-serif; tests/fonts)
+        run: |
+          sudo apt-get install -y --no-install-recommends fonts-inter
+          sudo cp tests/fonts/56-prefer-inter.conf /etc/fonts/conf.d/
+          fc-cache -f >/dev/null; fc-match sans-serif; fc-match system-ui
       - name: Tests, slice ${{ matrix.shard }} of ${{ inputs.shards || '6' }}
         run: npm test 2>&1 | tee full-${{ matrix.shard }}.log; exit ${PIPESTATUS[0]}
         env:
