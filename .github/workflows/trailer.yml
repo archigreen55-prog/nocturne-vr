@@ -1,0 +1,138 @@
+# Promo footage of the real game (dev only): the trailer mode's shots (src/debug/trailerShots.js), rendered frame by frame
+# by tools/capture-trailer.mjs as MP4 (H.264, 30 fps): 1080x1920 for TikTok / Reels / Shorts, 1920x1080 for YouTube.
+# Manual only (Actions → «Render trailer shots» → Run workflow). One machine per shot (software WebGL takes about a
+# second a frame); the clips come back as one artifact, «trailer-shots» (a zip: open the run's page, Artifacts), kept
+# 14 days. Locally: node tools/capture-trailer.mjs (the same tool; dist/trailer/, never committed).
+name: Render trailer shots
+
+on:
+  workflow_dispatch:
+    inputs:
+      shots:
+        description: 'Shots, comma-separated (empty = all; names: node tools/capture-trailer.mjs --list)'
+        required: false
+        default: ''
+      sizes:
+        description: 'Frames: v = 1080x1920 (vertical), h = 1920x1080 (horizontal)'
+        type: choice
+        options: ['v,h', 'v', 'h']
+        default: 'v,h'
+      hud:
+        description: 'HUD: each shot''s own (clean or off), or the same for all'
+        type: choice
+        options: ['shot', 'off', 'clean', 'full']
+        default: 'shot'
+      sound:
+        description: 'The game''s own sound in the clips'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trailer-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  list:
+    runs-on: ubuntu-24.04     # the pinned Playwright (1.56) installs no browser on ubuntu-latest (26.04)
+    timeout-minutes: 10
+    outputs:
+      shots: ${{ steps.list.outputs.shots }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: The shots (all, or the ones asked for — an unknown name stops here)
+        id: list
+        env:
+          WANT: ${{ inputs.shots }}
+        run: |
+          all=$(node tools/capture-trailer.mjs --list --json)
+          echo "all shots: $all"
+          shots=$(ALL="$all" node -e '
+            const all = JSON.parse(process.env.ALL), want = (process.env.WANT || "").split(",").map((s) => s.trim()).filter(Boolean);
+            const bad = want.filter((n) => !all.includes(n));
+            if (bad.length) { console.error("unknown shot(s): " + bad.join(", ") + " — known: " + all.join(", ")); process.exit(1); }
+            console.log(JSON.stringify(want.length ? want : all));')
+          echo "shots=$shots" >> "$GITHUB_OUTPUT"
+
+  render:
+    needs: list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shot: ${{ fromJSON(needs.list.outputs.shots) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: ffmpeg, and fonts as in the tests (Inter for sans-serif; tests/fonts)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-inter
+          sudo cp tests/fonts/56-prefer-inter.conf /etc/fonts/conf.d/
+          fc-cache -f >/dev/null; ffmpeg -version | head -1
+      - name: Render ${{ matrix.shot }}
+        env:
+          SHOT: ${{ matrix.shot }}
+          SIZES: ${{ inputs.sizes }}
+          HUD: ${{ inputs.hud }}
+          SOUND: ${{ inputs.sound }}
+        run: |
+          args=(--shots "$SHOT" --sizes "$SIZES" --report "report-$SHOT.json")
+          [ "$HUD" != "shot" ] && args+=(--hud "$HUD")
+          [ "$SOUND" != "true" ] && args+=(--no-audio)
+          node tools/capture-trailer.mjs "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: part-${{ matrix.shot }}
+          path: |
+            dist/trailer/*.mp4
+            dist/trailer/report-*.json
+          if-no-files-found: ignore
+          retention-days: 1     # one shot's part: the run's own «trailer-shots» (collect) is the one to download
+
+  collect:
+    needs: render
+    if: always() && needs.render.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: trailer
+      - name: What was rendered (the run's summary)
+        run: |
+          ls -la trailer
+          node -e '
+            const fs = require("fs"), rows = [];
+            for (const f of fs.readdirSync("trailer").filter((f) => /^report-.*\.json$/.test(f)).sort()) {
+              for (const c of JSON.parse(fs.readFileSync("trailer/" + f, "utf8")).clips) {
+                rows.push(c.failed ? `| ${c.shot} | ${c.size} | FAILED | | | ${String(c.failed).split("\n")[0].replace(/[|]/g, " ").slice(0, 120)} |`
+                  : `| ${c.shot} | ${c.size} | ${c.seconds} s | ${c.renderSecs} s (${c.msPerFrame} ms/frame) | ${c.audio.on ? "yes" : "no: " + c.audio.why} | ${c.errors.length ? c.errors.length + " page error(s): " + c.errors[0].replace(/[|]/g, " ").slice(0, 100) : ""} |`);
+              }
+            }
+            const md = ["### Trailer shots", "", "| shot | size | length | render time | sound | errors |", "|---|---|---|---|---|---|", ...rows, "",
+              "Download: the artifact **trailer-shots** below (a zip of the MP4s)."].join("\n");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
+            console.log(md);'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trailer-shots
+          path: trailer/
+          retention-days: 14
