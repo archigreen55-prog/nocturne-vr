@@ -165,7 +165,12 @@ test('very noisy in a round (Р-Ш1 = А): a warning after 3 s, after 10 s «Т�
   const r = await page.evaluate(() => {
     const g = window.__game, m = g.mic;
     window.__v = -62; m.feed = () => window.__v + Math.random() - 0.5;
-    g.newRound(); g.playing = true; g.player.teleport(0, 2, 0); g.sim(1.5);   // away from the van: the clock starts
+    g.newRound(); g.playing = true; g.player.teleport(0, 2, 0);
+    // the guard stands still: the player stands in the open here for 42 s of the game's time, and the guard's round (its
+    // start is random) passed close by and caught it in 8 runs of 80, which ends the round («СПІЙМАЛИ» in the line).
+    // The microphone in a round is the point here; the guard hearing a shout is tested in tests/hearing.test.mjs
+    for (const P of g.guards) P.update = () => null;
+    g.sim(1.5);   // away from the van: the clock starts
     const o = { phase: g.round.phase };
     // (the floor rises 1.5 dB/s: from -62 it takes several seconds to say «дуже шумно» — more than +8 dB would be needed)
     const untilLoud = () => { for (let i = 0; i < 300 && m.noise !== 'loud'; i++) g.sim(0.1); return m.noise; };
