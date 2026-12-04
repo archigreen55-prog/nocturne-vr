@@ -67,7 +67,9 @@ export async function segmentsWav(name, segs) {
 export async function launch({ micWav } = {}) {
   const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
   if (micWav) args.push('--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${micWav}`);
-  return chromium.launch({ args });
+  // CHROMIUM_PATH: a Chromium already on the machine when Playwright's own build is not installed there
+  // (a cloud session ships another revision); unset = Playwright's own (CI: `npx playwright install`)
+  return chromium.launch({ args, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 }
 
 // New context. three.js is served from vendor/ (the minified bundle) like on the site; abortVendor =

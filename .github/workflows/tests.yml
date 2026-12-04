@@ -1,0 +1,47 @@
+# Smoke tests (tests/smoke.mjs) on every pull request and every push to main: a few minutes, green on main.
+# A red smoke run means the change broke something — the smoke set holds only tests measured stable here;
+# a test that turns out flaky moves to tests/quarantine.mjs with its reason (never a silent skip).
+# The full run (all of tests/, ~40 min on one machine) is the manual workflow «Tests (full)» (tests-full.yml).
+# Locally: npm run smoke (the same set), npm test (everything).
+name: Tests (smoke)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # tests/version.test.mjs follows the history of version.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Chromium (the build of the pinned Playwright)
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Smoke tests
+        run: npm run smoke 2>&1 | tee smoke.log; exit ${PIPESTATUS[0]}
+        env:
+          TIMINGS: smoke-timings.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-log
+          path: |
+            smoke.log
+            smoke-timings.json
+          retention-days: 14
