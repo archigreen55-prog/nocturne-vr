@@ -33,6 +33,11 @@ export const QUARANTINE = [
     reason: 'on GitHub\'s machines the knocks in the recording went over the shout threshold (3 times) in 1 run of 2; here '
       + 'it passes. The recording is played in real time to a busy page. tests/mic.test.mjs is changed by the open PR #46 (the '
       + 'mic bar): to look into after it is merged' },
+  { file: 'mic', name: 'phone: the game\'s own sounds from the speaker are not your voice (bus analyser)', since: '2026-12-04', where: 'ci',
+    reason: 'on GitHub\'s machines the game\'s sound alone (the bus at -12.9 dB, the boundaries raised by 21 dB) read as «ГОЛОС» '
+      + '23 times in 1 run of 3; here it passes, also with every frame 300 or 500 ms long (4 of 4), and it was quicker there (40 s) '
+      + 'than here: not the frames\' speed. If it is the protection itself on some machines, that matters on real phones: to look '
+      + 'into with the bus and the level traced, after the open PR #46 (it changes tests/mic.test.mjs) is merged' },
   { file: 'mic-noise', name: 'street WAV: talking over the wind is «ГОЛОС»', since: '2026-12-04', where: 'ci',
     reason: 'the test finds where the 14.5 s recording is in its loop from the shout\'s rise in m.db, which the game updates on '
       + 'its frames; with GitHub\'s slow frames that clock was off by more than the windows\' 0.6 s margins (1 run of 2: the '
