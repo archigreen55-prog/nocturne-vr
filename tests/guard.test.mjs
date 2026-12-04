@@ -247,9 +247,15 @@ test('guard: the guard\'s phone by finger (Pixel landscape) — grey «Викл�
   await run(pages, 1);
   const b2 = await G(guest.page, () => { const b = document.querySelector('#touch .act'); return { t: b.textContent, off: b.classList.contains('off') }; });
   assert.deepEqual(b2, { t: 'Схопити', off: false });
+  // the host catches with its own guard, which stands where the guest's messages put it (patrol.js manualStep): a busy host
+  // reads them late, and on GitHub's machines the grab once went where the guard had been. Tap once the host has it there
+  // (as a real guard who walked up to the thief)
+  const guardAt = () => host.page.evaluate(() => { const P = window.__game.patrol, p = window.__game.player.head; return { x: +P.x.toFixed(2), z: +P.z.toFixed(2), missed: P.missed || 0, armed: !!P.manualArmed, thief: [+p.x.toFixed(2), +p.z.toFixed(2)] }; });
+  await until([guest.page, host.page], () => { const P = window.__game.patrol; return Math.hypot(P.x + 4, P.z - 2.3) < 0.3; }, null, 10);
+  const pre = await guardAt();
   await tapAct();
   const benched = await until([guest.page, host.page], async () => { const { G: S } = await import('./src/systems/state.js'); return S.benchT > 0; }, null, 4);   // the intent reaches the host in real time
-  assert.equal(benched, true, 'caught by finger');
+  assert.equal(benched, true, `caught by finger (the host's guard before the tap, after it): ${JSON.stringify({ pre, after: await guardAt() })}`);
   assert.deepEqual(host.errors, []);
   assert.deepEqual(guest.errors, []);
   await ctx.close();
