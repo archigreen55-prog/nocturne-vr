@@ -124,6 +124,12 @@ test('back window (VR, IWER Quest 3): the camera is not moved or lifted: the pic
     const t0 = performance.now();
     while (performance.now() - t0 < 2500) { fades.push(+G.comfort.fade.toFixed(2)); ys.push(g.player.head.y); seen.push(bw.climbing()); await wait(40); if (!bw.climbing() && performance.now() - t0 > 900) break; }
     await wait(400);
+    // the VR climb is over at 0.5 s of game time, the sash is open 1.0 rad at 0.75 s and the picture back at 0.7 s: game time.
+    // The 0.4 s on the wall's clock above was enough only while the game ran at 62 % of it or more (a frame's step is at most
+    // 0.1 s: here ~67 %, GitHub's machines less — «the sash is open» failed there). Until the sash has stopped and the fade
+    // is back (4 s at most; then the checks below say what is wrong)
+    const win = g.level.doors.find((d) => d.window);
+    for (const t1 = performance.now(); performance.now() - t1 < 4000 && (win.angle !== win.target || G.comfort.fade >= 0.05);) await wait(40);
     return { fadeIns, y0, z0, z: g.player.head.z, yEnd: g.player.head.y, maxY: Math.max(...ys), maxFade: Math.max(...fades), endFade: G.comfort.fade, crouch: g.player.virtualCrouch, open: Math.abs(g.level.doors.find((d) => d.window).angle), still: bw.climbing(), climbY: g.player.climbY };
   });
   assert.ok(r.maxFade >= 0.5 && r.fadeIns === 1, `the picture went dark and was faded back in once (frames are slow in software rendering): ${r.maxFade} ${r.fadeIns}`);

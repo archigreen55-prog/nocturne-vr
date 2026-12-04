@@ -81,6 +81,16 @@ export async function newContext(browser, options = {}, { abortVendor = false, s
   const ctx = await browser.newContext({ serviceWorkers: sw ? 'allow' : 'block', ...options });
   if (!menu) await ctx.addInitScript(() => { window.__NOCTURNE_TEST = { pages: 'all', splash: false }; });
   if (abortVendor) await ctx.route('**/vendor/**', (route) => route.abort('connectionrefused'));
+  // SLOW_FRAMES=ms: every animation frame takes at least this long (a busy wait before it), as the frames of a slower machine
+  // drawing in software. GitHub's machines run the tests with two or three pages (friends, the VR emulator) several times
+  // slower than a dev container; the game's time then runs behind the clock on the wall (a frame's step is at most 0.1 s:
+  // src/main.js). This brings those timing faults to a fast machine. (Chrome's CPU throttling does not: it slows only the
+  // page's own scripts, not the drawing.)
+  const frameMs = Number(process.env.SLOW_FRAMES || 0);
+  if (frameMs > 0) await ctx.addInitScript((ms) => {
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => raf((t) => { const t0 = performance.now(); while (performance.now() - t0 < ms); cb(t); });
+  }, frameMs);
   return ctx;
 }
 
