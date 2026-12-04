@@ -123,7 +123,18 @@ async function roundOfTwo(ctx, code, { guestCfg = {}, hostCfg = {} } = {}) {
   await run([host.page, guest.page], 0.6);
   return { host, guest, pages: [host.page, guest.page] };
 }
-const cardOf = (page) => page.evaluate(() => {
+// Two players' pages in one browser share its focus and its one captured mouse (pointer lock), which two real players never
+// do: which page holds the mouse, and whether it keeps it when the test clicks in the other page, depends on the browser's
+// build and timing. A PC page that loses the mouse goes to its menu (desktop.js pause2D, as Esc does): the guest «leaves
+// the game» in the middle of a test. Here no page gets the mouse, as in a browser that refuses it (the game plays on; a
+// click asks again). What a real PC guest sees when the card frees its mouse: the report of 2026-12-04, an open question.
+function noMouseLock() {
+  Element.prototype.requestPointerLock = function () { return Promise.reject(new DOMException('the tests: no pointer lock', 'NotSupportedError')); };
+}
+// the card is drawn in the page's own frame (net.js hostGoneCard, after the frame is drawn), not in g.sim(): two of its real
+// frames first (1 s at most), so it shows what the game state already says (the frames are slow on a busy machine)
+const cardOf = (page) => page.evaluate(async () => {
+  await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 1000))]);
   const el = document.querySelector('#hostgone');
   return { kind: window.__game.net.state().card, shown: !!el && !el.hidden, text: el ? el.querySelector('.hg-text').textContent : '', wait: !!el && !el.querySelector('.hg-wait').hidden };
 });
@@ -155,6 +166,7 @@ test('coop (Б9): the host closes the game mid-round — the guest’s card «Х
 
 test('coop (Б9): a silent host — «Хост не відповідає…» with «Чекати»; the host back = the card goes by itself; «Чекати» hides it a while', async () => {
   const ctx = await newContext(browser, { viewport: { width: 1000, height: 700 } });
+  await ctx.addInitScript(noMouseLock);
   const { host, guest, pages } = await roundOfTwo(ctx, '727272', { guestCfg: { hostLostAfter: 1.5, hostWaitMore: 4, rejoinEvery: 600 } });
   await host.page.evaluate(() => { window.__game.net.sim.cut = true; });
   await wait(guest.page, 2200);
@@ -252,7 +264,24 @@ test('coop (Б9): a guest in VR (IWER Quest 3) — the host closed the game: a l
 });
 
 // ---------- Б2 ----------
-const setPaused = (page, v) => page.evaluate(async (v) => { const { G } = await import('./src/systems/state.js'); G.paused = v; }, v);
+// a guest says «away» / «back» in its own next frame (net.js guestPresence, after the frame is drawn), not in g.sim(): two of
+// its real frames (1 s at most) before the test goes on. The waits after it (300–400 ms for the message to reach the host)
+// assumed a frame comes at once; on GitHub's machines a frame of two pages drawing in software takes about as long as them
+// a guest's pause takes effect in its own frame (net.js guestPresence sends «away» / «back» there): wait until the guest has
+// sent it, not a fixed time. Two frames or 1 s were not always enough on GitHub (the host never heard «away», 1 run of 3:
+// two or three pages draw in software at once there, and a page's frame can come seconds late). Returns how long it took
+const setPaused = (page, v) => page.evaluate(async (v) => {
+  const { G } = await import('./src/systems/state.js'), t0 = performance.now(); G.paused = v;
+  let frames = 0;
+  while (window.__game.net.state().away !== v) {
+    if (performance.now() - t0 > 30000) {
+      const s = window.__game.net.state();
+      throw new Error(`the guest did not take ${v ? 'the pause' : 'the end of the pause'} in 30 s: ${JSON.stringify({ hidden: document.hidden, paused: G.paused, frames, role: s.role, welcomed: s.welcomed, hostLost: s.hostLost, status: s.status, away: s.away, rejoining: s.rejoining, card: s.card, stats: s.stats, transport: s.transport })}`);
+    }
+    await Promise.race([new Promise((r) => requestAnimationFrame(() => r(frames++))), new Promise((r) => setTimeout(r, 100))]);
+  }
+  return Math.round(performance.now() - t0);
+}, v);
 
 test('coop (Б2): a guest on pause / a call mid-round keeps its place; the host moves things meanwhile; «Продовжити» = the same round, player and world', async () => {
   const ctx = await newContext(browser, { viewport: { width: 1000, height: 700 } });
@@ -329,7 +358,9 @@ test('coop (Б2): the connection died during the call — the guest opens the sa
 
 test('coop (Б2): Р1-C — after awayDropAfter its item falls where it stood; nobody holds it any more', async () => {
   const ctx = await newContext(browser, { viewport: { width: 1000, height: 700 } });
-  const { host, guest, pages } = await roundOfTwo(ctx, '838383', { hostCfg: { awayDropAfter: 4 } });
+  // awayDropAfter counts the host's wall clock (a call goes on whether frames come or not): 10 s, so the check «at first»
+  // comes well inside it (with 4 s it came after the drop once on GitHub, where a page's frames can stall for seconds)
+  const { host, guest, pages } = await roundOfTwo(ctx, '838383', { hostCfg: { awayDropAfter: 10 } });
   const item = await guest.page.evaluate(() => {
     const g = window.__game, it = g.loot.items.find((x) => x.takeable && !x.twoHanded && !x.throwable && !x.trap && !x.heavy && !x.prop);
     const p = it.mesh.position;
@@ -337,17 +368,37 @@ test('coop (Б2): Р1-C — after awayDropAfter its item falls where it stood; n
     return g.loot.items.indexOf(it);
   });
   await run(pages, 0.6);
+  // the host takes an item for a guest only where it has that guest, within 2.5 m and with nothing between (net.js hostIntent),
+  // and it moves its picture of the guest in its own step, from the guest's messages: a busy page reads those late and in a
+  // batch, the «take» with them, judged by where it had the guest before. On GitHub's machines the host turned the take down
+  // twice (nobody away or paused); here the same with the host kept busy 2.5 s while the guest moved and took. A real player
+  // walks there; here, take once the host has the guest by the item
+  const fy = await guest.page.evaluate(() => window.__game.player.floorY || 0);
+  const hostView = () => host.page.evaluate(async ([i, fy]) => {
+    const g = window.__game, it = g.loot.items[i], r = g.net.state().remotes[0], { reachClear } = await import('./src/game/reach.js');
+    const c = new g.THREE.Vector3(); it.centre(c);
+    return { dist: r ? +Math.hypot(it.mesh.position.x - r.x, it.mesh.position.z - r.z).toFixed(2) : null, reach: !!r && reachClear(g.level, r.x, r.z, fy, c.x, c.y, c.z, it.r), state: it.state, held: !!it.held };
+  }, [item, fy]);
+  let pre = await hostView();
+  for (let k = 0; k < 40 && !(pre.dist !== null && pre.dist < 1); k++) { await run(pages, 0.1); pre = await hostView(); }
   await guest.page.evaluate(async (i) => { const { G } = await import('./src/systems/state.js'); G.netIntent('take', { i }); }, item);
   await run(pages, 0.8);
-  assert.ok((await host.page.evaluate((i) => window.__game.loot.items[i].netHolder || '', item)).startsWith('p'), 'the guest holds it');
+  const took = await host.page.evaluate((i) => { const g = window.__game, it = g.loot.items[i], s = g.net.state(), r = s.remotes[0] || {};
+    return { holder: it.netHolder || '', state: it.state, away: r.away, lost: r.lost, intents: s.stats.intents, paused: g.paused }; }, item);
+  assert.ok(took.holder.startsWith('p'), `the guest holds it (the host before the take, after it): ${JSON.stringify({ pre, took })}`);
+  // the host counts awayDropAfter from the moment it hears «away» (net.js awaySince, its own clock); the guest sends it in its
+  // own frame, which on GitHub came seconds late. Both checks are timed on the host's clock from that moment
   await setPaused(guest.page, true);
+  const awayAt = await (await host.page.waitForFunction(() => { const r = window.__game.net.state().remotes[0]; return !!r && r.away && performance.now(); }, null, { timeout: 30000, polling: 50 })).jsonValue();
+  const since = () => host.page.evaluate((a) => +((performance.now() - a) / 1000).toFixed(1), awayAt);
   await wait(host.page, 300);
   await run([host.page], 0.1);
   const held = await host.page.evaluate((i) => window.__game.loot.items[i].netHolder || '', item);
-  assert.ok(held.startsWith('p'), 'still in its hands at first (a short call costs nothing)');
-  await wait(host.page, 4300);
+  assert.ok(held.startsWith('p'), `still in its hands at first (a short call costs nothing; ${await since()} s after the host heard «away»)`);
+  await host.page.waitForFunction((a) => performance.now() - a > 10300, awayAt, { timeout: 60000, polling: 100 });   // past awayDropAfter
   await run([host.page], 1);
-  const h = await host.page.evaluate((i) => { const g = window.__game, it = g.loot.items[i], r = g.net.state().remotes[0]; return { holder: it.netHolder || '', held: !!it.held, takeable: it.takeable, d: Math.hypot(it.mesh.position.x - r.x, it.mesh.position.z - r.z), desk: r.desk }; }, item);
+  const h = await host.page.evaluate((i) => { const g = window.__game, it = g.loot.items[i], r = g.net.state().remotes[0]; return { holder: it.netHolder || '', held: !!it.held, takeable: it.takeable, d: Math.hypot(it.mesh.position.x - r.x, it.mesh.position.z - r.z), desk: r.desk, away: r.away, lost: r.lost }; }, item);
+  h.since = await since();
   assert.deepEqual([h.holder, h.held, h.desk, h.takeable], ['', false, null, true], JSON.stringify(h));
   assert.ok(h.d < 1.5, 'it fell where the guest stood: ' + h.d);
   await setPaused(guest.page, false);
@@ -438,11 +489,11 @@ test('coop (Б2, owner 19.11): a pause in a chase does not save — the body sta
   });
   await chase();
   await run([host.page], 0.3);
-  await setPaused(guest.page, true);
+  const took = await setPaused(guest.page, true);
   await wait(host.page, 300);
   await run([host.page], 0.2);
   r = await remote();
-  assert.deepEqual([r.away, r.held, r.inGame, r.drawn], [true, true, true, true], 'held: ' + JSON.stringify(r));
+  assert.deepEqual([r.away, r.held, r.inGame, r.drawn], [true, true, true, true], 'held: ' + JSON.stringify({ r, pauseTookMs: took, hostStats: await host.page.evaluate(() => window.__game.net.state().stats) }));
   await wait(host.page, 8200);
   await run([host.page], 0.2);
   r = await remote();
@@ -522,6 +573,8 @@ test('coop (7.11): a guest that typed the code sees the room only — no level c
   });
   let s = await seen();
   assert.deepEqual(s.pages, ['friends']);
+  assert.equal(await host.page.evaluate(() => [...document.querySelectorAll('#netdiffs button')].filter((b) => b.offsetParent).length), 3, 'the host has the three difficulty buttons in the room');
+  assert.equal(await host.page.evaluate(() => document.querySelector('#netpick .nt-diff-t').textContent), 'Складність', 'with their caption');
   assert.equal(s.cards, 0, 'no level cards for a guest');
   assert.equal(s.diffs, 0, 'no difficulty buttons for a guest');
   assert.equal(s.back, false, 'no «←» to the menu');

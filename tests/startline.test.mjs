@@ -3,6 +3,7 @@
 // the chalk line lies where it starts; the mansion keeps its ring round the van and gets the same banner, sound and a chalk arc.
 import assert from 'node:assert/strict';
 import { newContext } from './harness.mjs';
+import { installBusMeter } from './busMeter.mjs';
 import { browser, open, test, base, preview, LAND, frames } from './runner.mjs';
 
 const campaignCtx = async (opts = {}) => {
@@ -88,11 +89,12 @@ test('start banner: «ПІШЛИ!» comes when the clock starts — «Репет
 
 test('start sound: three knocks and a bell, no louder than 6 dB under the patrol step on the bus (the microphone rule), quieter again at the speaker rule; nothing when the audio is not running', async () => {
   const ctx = await newContext(browser);
+  await ctx.addInitScript(installBusMeter);   // the bus measured on the audio thread: polling from the busy page missed the 90 ms step
   const { page, errors } = await open(ctx, base + '?map=dacha');
   const r = await page.evaluate(async () => {
     const A = await import('./src/audio/audio.js'), Go = await import('./src/audio/goSfx.js'), P = await import('./src/audio/placeSfx.js'), g = window.__game;
     const c = A.unlockAudio(); await new Promise((x) => setTimeout(x, 300));
-    const lvl = async (fn, ms) => { fn(); let m = -100; const t0 = performance.now(); while (performance.now() - t0 < ms) { m = Math.max(m, A.gameBusDb()); await new Promise((x) => setTimeout(x, 6)); } return m; };
+    const lvl = async (fn, ms) => (await window.__busMeter.measure(fn, ms)).peak;
     const out = { state: c && c.state };
     out.step = await lvl(() => A.playStep(new A.Voice3D(1, false), 1), 400);
     out.go = await lvl(() => Go.playGo(1), 2600);

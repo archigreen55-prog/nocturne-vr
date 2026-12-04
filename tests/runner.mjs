@@ -8,6 +8,8 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { devices } from 'playwright';
 import { startServer, launch, newContext, watchErrors, toneWav, segmentsWav, ROOT } from './harness.mjs';
+import { SMOKE } from './smoke.mjs';
+import { QUARANTINE } from './quarantine.mjs';
 
 export const VERSION = JSON.parse(await readFile(join(ROOT, 'version.json'), 'utf8')).version;
 export const { server, base } = await startServer();
@@ -49,6 +51,19 @@ export async function open(ctx, url) {
   await page.waitForFunction(() => window.__game, null, { timeout: 90000, polling: 200 });
   return { page, errors };
 }
+// Friends (?net=local): the host judges a guest's request (take an item, a grab) by its own picture of where that guest is,
+// which it moves in its own step from the guest's messages. A busy page reads those late and in one batch, the request with
+// them: right after a test moves a guest (teleport) the request is judged by where the guest was (coop Р1-C, 2026-12-04).
+// A real player walks there and the picture keeps up; a test waits until the host has the guest where the guest stands.
+// step(): the test's own step of both pages. Returns the host's distance (m) from where the guest is.
+export async function hostHasGuest(hostPage, guestPage, step, within = 0.5, tries = 40) {
+  const at = await guestPage.evaluate(() => { const h = window.__game.player.head; return [h.x, h.z]; });
+  for (let k = 0; ; k++) {
+    const d = await hostPage.evaluate(([x, z]) => Math.min(...window.__game.net.state().remotes.map((r) => Math.hypot(r.x - x, r.z - z))), at);
+    if (d <= within || k >= tries) return +d.toFixed(2);
+    await step();
+  }
+}
 // A reload the way open() loads: domcontentloaded and up to 90 s for window.__game (a reload's full «load» under
 // the whole run's load took over Playwright's 30 s default: the «saving» test, plan 2026-11-19 task 3)
 export async function reloadGame(page) {
@@ -58,7 +73,10 @@ export async function reloadGame(page) {
 export const modeOf = (page) => page.evaluate(() => ({ ...window.__game.MODE }));
 
 const tests = [];
-export const test = (name, fn, opts = {}) => tests.push({ name, fn, ...opts });
+// tests/run.mjs names the file it is about to import: each test knows its file (tests/smoke.mjs, FILE=)
+let loadingFile = null;
+export const loading = (file) => { loadingFile = file; };
+export const test = (name, fn, opts = {}) => tests.push({ name, fn, file: loadingFile, ...opts });
 
 // ---------- T1: phone controls (Chromium with touch emulation; real Safari is tested by hand) ----------
 export const LAND = { ...devices['Pixel 7 landscape'], permissions: ['clipboard-read', 'clipboard-write'] };
@@ -221,20 +239,125 @@ export async function swUpdatedTo(page, want, timeoutMs = 120000) {
   return 'timeout ' + JSON.stringify(trace);
 }
 
-// The run loop (tests/run.mjs): ONLY=word runs the tests whose name contains it.
+// ---------- The run loop (tests/run.mjs) ----------
+// Which tests run (the variables combine):
+//   ONLY=word          the tests whose name contains the word
+//   FILE=topic[,topic] those files (tests/run.mjs)
+//   SMOKE=1            the smoke set (tests/smoke.mjs): fast and stable, run by CI on every PR and push to main
+//   SHARD=i/n          the i-th of n slices (1-based) of what is chosen: parallel CI jobs
+//   QUARANTINED=run    the quarantined tests (tests/quarantine.mjs) run too, their failures listed but not
+//                      counted; =only: just them. Default: not run, each listed with its reason on every run.
+//                      An entry with where: 'ci' is quarantined only where CI is set (GitHub Actions)
+//   REPEAT=n           every chosen test n times in a row (measuring a flaky test): passes per test at the end
+//   TEST_TIMEOUT=s     one test's limit, default 600 s: past it the test fails and its browser is closed
+//   TIMINGS=file       each run's name, file, result and seconds as JSON (CI keeps it with the log)
+const matchOne = (list, kind) => {
+  // every entry of the smoke list / the quarantine names exactly one test (by the start of its name), or the run stops:
+  // a renamed or deleted test must not drop out of either list without anyone noticing
+  // (an entry of a file not loaded — FILE= — is left out)
+  const bad = [], hit = new Map(), loaded = new Set(tests.map((t) => t.file));
+  for (const e of list) {
+    if (!e.file || !e.name || (kind.includes('quarantine') && !e.reason)) { bad.push(`${kind}: every entry needs file, name${kind.includes('quarantine') ? ' and reason' : ''}: ${JSON.stringify(e)}`); continue; }
+    if (!loaded.has(`${e.file}.test.mjs`)) continue;
+    const m = tests.filter((t) => t.file === `${e.file}.test.mjs` && t.name.startsWith(e.name));
+    if (m.length !== 1) bad.push(`${kind}: ${m.length} tests in tests/${e.file}.test.mjs start with «${e.name}» (expected exactly 1)`);
+    else hit.set(m[0], e);
+  }
+  return { bad, hit };
+};
+
+export function select() {
+  const env = process.env, errors = [];
+  const q = matchOne(QUARANTINE, 'tests/quarantine.mjs');
+  errors.push(...q.bad);
+  // where: 'ci' — quarantined on GitHub's machines only (env CI: too slow there); everywhere else it runs and counts
+  if (!env.CI) for (const [t, e] of [...q.hit]) if (e.where === 'ci') q.hit.delete(t);
+  let chosen = tests.filter((t) => !env.ONLY || t.name.includes(env.ONLY));
+  if (env.SMOKE && env.SMOKE !== '0') {
+    const s = matchOne(SMOKE, 'tests/smoke.mjs');
+    errors.push(...s.bad);
+    for (const t of s.hit.keys()) if (q.hit.has(t)) errors.push(`tests/smoke.mjs: «${t.name.slice(0, 80)}» is quarantined — take it out of the smoke set`);
+    chosen = chosen.filter((t) => s.hit.has(t));
+  }
+  const mode = env.QUARANTINED || 'skip';
+  const quarantined = chosen.filter((t) => q.hit.has(t)).map((t) => ({ t, reason: q.hit.get(t).reason }));
+  if (mode === 'only') chosen = chosen.filter((t) => q.hit.has(t));
+  else if (mode !== 'run') chosen = chosen.filter((t) => !q.hit.has(t));
+  if (env.SHARD) {
+    const [i, n] = env.SHARD.split('/').map(Number);
+    if (!(n >= 1 && i >= 1 && i <= n)) errors.push(`SHARD=${env.SHARD}: expected i/n, 1 <= i <= n`);
+    else chosen = chosen.filter((_, k) => k % n === i - 1);
+  }
+  return { chosen, quarantined, isQuarantined: (t) => q.hit.has(t), skipped: mode === 'run' || mode === 'only' ? [] : quarantined, errors };
+}
+
+// what failed: the whole message (an assertion's diff is in it, up to 24 lines) and where in tests/
+const failText = (e) => {
+  const msg = String((e && e.message) || e).split('\n').slice(0, 24), at = String((e && e.stack) || '').split('\n').find((l) => /\/tests\/[^/]+\.test\.mjs/.test(l));
+  return [`${(e && e.name) || 'Error'}: ${msg[0]}`, ...msg.slice(1), ...(at ? [at.trim()] : [])].join('\n  ');
+};
+const withTimeout = (p, s, onTimeout) => {
+  let timer;
+  return Promise.race([p, new Promise((_, rej) => { timer = setTimeout(() => { onTimeout(); rej(new Error(`timed out after ${s} s (TEST_TIMEOUT)`)); }, s * 1000); })])
+    .finally(() => clearTimeout(timer));
+};
+
 export async function runAll() {
-  let failed = 0;
-  const only = process.env.ONLY;
-  const chosen = tests.filter((x) => !only || x.name.includes(only));
+  const { chosen, isQuarantined, skipped, errors } = select();
+  if (errors.length) { console.log(errors.join('\n')); server.close(); return 1; }
+  const repeat = Math.max(1, +process.env.REPEAT || 1), limit = +process.env.TEST_TIMEOUT || 600;
+  const results = [], tAll = Date.now();
+  // a promise a test leaves behind that fails later (a timer calling a closed context) would end the whole run, and every
+  // later test with it (slice 3 on GitHub, 2026-12-04): it counts as a failure of the test that ran, and the run goes on
+  // (it fires when it fires: in this test or in the next one, so both are named; the stack says where it was made)
+  let current = null, before = null;
+  process.on('unhandledRejection', (e) => {
+    const name = current ? current.name : '(no test)', was = before ? ` or by «${before.name.slice(0, 80)}» before it` : '';
+    console.log(`✗ an unhandled rejection while «${name.slice(0, 100)}» ran: a promise left behind by it${was}\n  ${failText(e)}`);
+    results.push({ name: `unhandled rejection: ${name}`, file: current ? current.file : '', ok: false, secs: 0, quarantined: !!current && isQuarantined(current), error: String((e && e.message) || e).slice(0, 400) });
+  });
   for (const t of chosen) {
-    const t0 = Date.now();
-    browser = await launch({ micWav: t.wav || micWav });
-    try { await t.fn(); console.log(`✓ ${t.name} (${((Date.now() - t0) / 1000).toFixed(1)} s)`); }
-    catch (e) { failed++; console.log(`✗ ${t.name}\n  ${String(e.stack || e).split('\n').slice(0, 4).join('\n  ')}`); }
-    await browser.close().catch(() => {});
+    before = current; current = t;
+    for (let k = 0; k < repeat; k++) {
+      const t0 = Date.now(), tag = isQuarantined(t) ? ' [quarantined]' : '';
+      const b = browser = await launch({ micWav: t.wav || micWav });
+      let ok = true, err = null;
+      try { await withTimeout(Promise.resolve().then(t.fn), limit, () => b.close().catch(() => {})); } catch (e) { ok = false; err = e; }
+      const secs = (Date.now() - t0) / 1000;
+      if (ok) console.log(`✓ ${t.name} (${secs.toFixed(1)} s)${tag}`);
+      else console.log(`✗ ${t.name} (${secs.toFixed(1)} s)${tag}\n  ${failText(err)}`);
+      results.push({ name: t.name, file: t.file, ok, secs: +secs.toFixed(1), quarantined: !!tag, ...(ok ? {} : { error: String(err.message || err).slice(0, 400) }) });
+      await b.close().catch(() => {});
+    }
   }
   server.close();
-  console.log(failed ? `${failed} of ${chosen.length} failed` : `all ${chosen.length} passed`);
-  return failed;
+  const failed = results.filter((r) => !r.ok && !r.quarantined), known = results.filter((r) => !r.ok && r.quarantined);
+  const mins = ((Date.now() - tAll) / 60000).toFixed(1);
+  if (process.env.TIMINGS) await writeFileFs(process.env.TIMINGS, JSON.stringify({ minutes: +mins, results }, null, 1));
+  if (repeat > 1) {
+    console.log(`\nREPEAT=${repeat}:`);
+    for (const t of chosen) { const r = results.filter((x) => x.name === t.name); console.log(`  ${r.filter((x) => x.ok).length}/${r.length} passed  ${t.name.slice(0, 110)}`); }
+  }
+  if (skipped.length) {
+    console.log(`\n${skipped.length} quarantined (tests/quarantine.mjs), not run — QUARANTINED=run runs them:`);
+    for (const { t, reason } of skipped) console.log(`  ⚠ ${t.name.slice(0, 110)}\n      ${reason}`);
+  }
+  if (known.length) console.log(`\n${known.length} quarantined failed (known, not counted):\n${known.map((r) => '  ⚠ ' + r.name.slice(0, 110)).join('\n')}`);
+  for (const t of chosen.filter(isQuarantined)) if (results.filter((r) => r.name === t.name).every((r) => r.ok)) console.log(`  quarantined but passed: ${t.name.slice(0, 100)} — if it keeps passing, take it out of tests/quarantine.mjs`);
+  if (failed.length) console.log(`\nfailed:\n${failed.map((r) => '  ✗ ' + r.name.slice(0, 110)).join('\n')}`);
+  const verdict = `${failed.length ? `${failed.length} of ${results.length} failed` : `all ${results.length - known.length} passed`} in ${mins} min`;
+  console.log(`\n${verdict}`);
+  if (process.env.GITHUB_STEP_SUMMARY) {   // CI: the job's page shows what failed and what is quarantined
+    const md = (s) => s.replace(/[|<>]/g, ' ').slice(0, 160);
+    const lines = [`### ${process.env.SMOKE && process.env.SMOKE !== '0' ? 'Smoke' : 'Tests'}${process.env.SHARD ? ` (slice ${process.env.SHARD})` : ''}: ${verdict}`, ''];
+    if (failed.length) lines.push('**Failed**', ...failed.map((r) => `- ✗ ${md(r.name)} — ${md(r.error || '')}`), '');
+    if (known.length) lines.push('**Quarantined, failed (known, not counted)**', ...known.map((r) => `- ⚠ ${md(r.name)}`), '');
+    if (skipped.length) lines.push('**Quarantined, not run** (tests/quarantine.mjs)', ...skipped.map(({ t, reason }) => `- ⚠ ${md(t.name)} — ${md(reason)}`), '');
+    const slow = [...results].sort((a, b) => b.secs - a.secs).slice(0, 5);
+    lines.push('Slowest: ' + slow.map((r) => `${md(r.name).slice(0, 50)}… ${r.secs} s`).join('; '), '');
+    await writeFileFs(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n', { flag: 'a' });
+  }
+  return failed.length;
 }
-export const testNames = () => tests.map((t) => t.name);
+// LIST=1: the names of what would run; LIST=files: «file<TAB>name»
+export const testNames = (withFile = false) => select().chosen.map((t) => (withFile ? `${t.file}\t${t.name}` : t.name));

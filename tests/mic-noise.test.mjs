@@ -165,7 +165,12 @@ test('very noisy in a round (Р-Ш1 = А): a warning after 3 s, after 10 s «Т�
   const r = await page.evaluate(() => {
     const g = window.__game, m = g.mic;
     window.__v = -62; m.feed = () => window.__v + Math.random() - 0.5;
-    g.newRound(); g.playing = true; g.player.teleport(0, 2, 0); g.sim(1.5);   // away from the van: the clock starts
+    g.newRound(); g.playing = true; g.player.teleport(0, 2, 0);
+    // the guard stands still: the player stands in the open here for 42 s of the game's time, and the guard's round (its
+    // start is random) passed close by and caught it in 8 runs of 80, which ends the round («СПІЙМАЛИ» in the line).
+    // The microphone in a round is the point here; the guard hearing a shout is tested in tests/hearing.test.mjs
+    for (const P of g.guards) P.update = () => null;
+    g.sim(1.5);   // away from the van: the clock starts
     const o = { phase: g.round.phase };
     // (the floor rises 1.5 dB/s: from -62 it takes several seconds to say «дуже шумно» — more than +8 dB would be needed)
     const untilLoud = () => { for (let i = 0; i < 300 && m.noise !== 'loud'; i++) g.sim(0.1); return m.noise; };
@@ -290,21 +295,26 @@ test('street WAV: talking over the wind is «ГОЛОС», a shout is «КРИК
   const cdp = await ctx.newCDPSession(page);
   await micOn(page, cdp);
   // two loops of the 14.5 s recording: what each level was while each part played (by the loop's clock)
+  // The loop's clock is found from m.db, which the game updates on its frames (at most 30 a second, a few on a slow
+  // machine): it trails the sound, so a part's samples can be counted up to a few frames early. The street's window
+  // ends 0.6 s before the talk begins, as every other window keeps 0.6 s from the part next to it (seen on a busy
+  // machine: one «ГОЛОС» sample in the street's window, right where the talk starts).
   const o = await page.evaluate(async () => {
-    const m = window.__game.mic, parts = { street: [0, 5], talk: [5.6, 8], gap: [8.6, 10], shout: [10, 11.5], after: [12.3, 14.5] };
+    const m = window.__game.mic, parts = { street: [0, 4.4], talk: [5.6, 8], gap: [8.6, 10], shout: [10, 11.5], after: [12.3, 14.5] };
     const out = Object.fromEntries(Object.keys(parts).map((k) => [k, { quiet: 0, normal: 0, shout: 0 }]));
     // the loop's start: the first sharp rise of the shout (the loudest moment)
     const t0 = performance.now();
     let base = null, prev = -100;
+    const voiceAt = [];   // where in the loop a voice was counted in the street's window (if it ever is)
     while (performance.now() - t0 < 32000) {
       await new Promise((r) => setTimeout(r, 30));
       if (base === null && prev < -14 && m.db > -11) base = (performance.now() - t0) / 1000 - 10;
       prev = m.db;
       if (base === null) continue;
       const lt = (((performance.now() - t0) / 1000 - base) % 14.5 + 14.5) % 14.5;
-      for (const [k, [a, b]] of Object.entries(parts)) if (lt >= a && lt < b) out[k][m.level]++;
+      for (const [k, [a, b]] of Object.entries(parts)) if (lt >= a && lt < b) { out[k][m.level]++; if (k === 'street' && m.level !== 'quiet') voiceAt.push(+lt.toFixed(2)); }
     }
-    return { out, base, floor: +m.floorDb.toFixed(1), whisperDb: +m.whisperDb.toFixed(1), shoutDb: +m.shoutDb.toFixed(1) };
+    return { out, voiceAt, base, floor: +m.floorDb.toFixed(1), whisperDb: +m.whisperDb.toFixed(1), shoutDb: +m.shoutDb.toFixed(1) };
   });
   const J = JSON.stringify(o);
   assert.ok(o.out.talk.normal > 0, `talking over the street is a voice (a slow machine samples it only a few times) ${J}`);
@@ -327,11 +337,13 @@ test('music next to the microphone (the cheat): the boundaries rise at most +8 d
   const r = await page.evaluate(async () => {
     const g = window.__game;
     g.newRound(); g.playing = true; g.player.teleport(0, 2, 0);
-    const t0 = performance.now();
-    while (!g.micLoudRound && performance.now() - t0 < 30000) await new Promise((res) => setTimeout(res, 100));
-    return { loud: g.micLoudRound, off: g.micOffRound };
+    // CFG.mic.loudSecs (10 s) of the GAME's time with the music: up to 30 s of it, 150 s on the wall's clock at most. It was 30 s
+    // on the wall: on GitHub's machines (slow frames, a frame's step is at most 0.1 s) that was less than 10 s of the game's
+    const t0 = performance.now(), s0 = g.simT;
+    while (!g.micLoudRound && g.simT - s0 < 30 && performance.now() - t0 < 150000) await new Promise((res) => setTimeout(res, 100));
+    return { loud: g.micLoudRound, off: g.micOffRound, game: +(g.simT - s0).toFixed(1), wall: +((performance.now() - t0) / 1000).toFixed(1) };
   });
-  assert.deepEqual(r, { loud: true, off: true }, `the round goes without the microphone ${J}`);
+  assert.deepEqual({ loud: r.loud, off: r.off }, { loud: true, off: true }, `the round goes without the microphone (after ${r.game} s of the game's time, ${r.wall} s on the wall) ${J}`);
   assert.deepEqual(errors, []);
   await ctx.close();
 }, { wav: musicWav });

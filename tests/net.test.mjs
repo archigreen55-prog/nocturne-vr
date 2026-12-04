@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { newContext, ROOT } from './harness.mjs';
-import { browser, open, test, base, preview, LAND, UA, fingerPressEl, quickTap } from './runner.mjs';
+import { browser, open, test, base, preview, LAND, UA, fingerPressEl, quickTap, hostHasGuest } from './runner.mjs';
 
 const wait = (page, ms) => page.waitForTimeout(ms);
 // real time passes (the network) while the game steps (its clock): n steps of 1/72 s, 20 ms apart
@@ -117,6 +117,8 @@ test('net: two tabs — the guest joins from the link, the guard sees and catche
   // 2b. plan 2026-11-19: the guest on the street behind the north wall asks for the dacha's big vase — the host says no
   const vase = await guest.page.evaluate(() => { const g = window.__game; g.player.teleport(4.3, -14.75, Math.PI); return g.loot.items.findIndex((x) => x.id === 'vase'); });
   await run(pages, 0.6);
+  // the host has the guest there (tests/runner.mjs hostHasGuest): its no is for the wall, not for where the guest was
+  assert.ok(await hostHasGuest(host.page, guest.page, () => run(pages, 0.1)) <= 0.5, 'the host has the guest behind the wall');
   await guest.page.evaluate(async (i) => { const { G } = await import('./src/systems/state.js'); G.netIntent('take', { i }); }, vase);
   await run(pages, 0.8);
   assert.equal(await host.page.evaluate((i) => window.__game.loot.items[i].netHolder || '', vase), '', 'not through the wall');
@@ -130,6 +132,7 @@ test('net: two tabs — the guest joins from the link, the guard sees and catche
     return window.__item;
   });
   await run(pages, 0.6);
+  await hostHasGuest(host.page, guest.page, () => run(pages, 0.1));   // the host has the guest by the item (runner.mjs)
   await guest.page.evaluate(async (i) => { const { G } = await import('./src/systems/state.js'); G.netIntent('take', { i }); }, item);
   await run(pages, 0.8);
   const held = await Promise.all([
@@ -155,11 +158,17 @@ test('net: two tabs — the guest joins from the link, the guard sees and catche
     P.x = -4; P.z = 4.2; P.y = 0; P.heading = 0; P.headYaw = 0;
   });
   let chase = null;
+  const trace = [];   // what the guard did, step by step (shown if it never chased the guest)
   for (let i = 0; i < 40 && !chase; i++) {
     await run(pages, 0.25);
-    chase = await host.page.evaluate(() => (window.__game.patrol.state === 'chase' && window.__game.patrol.target && window.__game.patrol.target.remote ? 'remote' : null));
+    const st = await host.page.evaluate(() => {
+      const g = window.__game, P = g.patrol, r = g.net.state().remotes[0] || {};
+      return { s: P.state, m: +P.meter.toFixed(2), v: P.visible, tgt: P.target ? (P.target.remote ? 'guest' : 'host') : null, at: [+P.x.toFixed(1), +P.z.toFixed(1)], guest: [r.x, r.z, r.inGame ? 'in' : 'out'], ph: g.round.phase, caught: g.caughtT >= 0 };
+    });
+    trace.push(st);
+    chase = st.s === 'chase' && st.tgt === 'guest' ? 'remote' : null;
   }
-  assert.equal(chase, 'remote', 'the guard chases the guest');
+  assert.equal(chase, 'remote', `the guard chases the guest: ${JSON.stringify(trace.slice(-8))}`);
   let onGuest = null;   // the next state packet brings it (the network is real time)
   for (let i = 0; i < 20 && onGuest !== 'chase'; i++) { await wait(guest.page, 50); onGuest = await guest.page.evaluate(() => window.__game.guards[0].state); }
   assert.equal(onGuest, 'chase', 'the guest sees the guard chasing');
@@ -588,7 +597,8 @@ test('net: a guest that leaves mid-round gets a clean solo game (B05)', async ()
   assert.equal(await guest.page.evaluate(() => window.__game.round.phase), 'heist', 'the guest is in the host’s round');
   await guest.page.click('#netleave');
   const reloaded = await guest.page.waitForURL((u) => !u.search.includes('room='), { timeout: 15000, waitUntil: 'commit' }).then(() => true, () => false);
-  if (reloaded) await guest.page.waitForFunction(() => window.__game && window.__game.round, null, { timeout: 30000 });
+  // the reloaded page's game: 90 s, as open() / reloadGame() (tests/runner.mjs; 30 s ran out on GitHub's machines once)
+  if (reloaded) await guest.page.waitForFunction(() => window.__game && window.__game.round, null, { timeout: 90000, polling: 200 });
   const g = await guest.page.evaluate(() => ({ phase: window.__game.round.phase, url: location.search, role: window.__game.net.state().role }));
   assert.ok(reloaded, `the page reloads (now: ${JSON.stringify(g)})`);
   assert.equal(g.phase, 'ready', 'a clean round of its own');

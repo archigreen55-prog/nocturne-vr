@@ -114,6 +114,30 @@ test('menu (S3): a small phone (667 x 280, landscape) — the main menu fits wit
   await ctx.close();
 });
 
+// the owner's decision of 1.12: the difficulty is chosen on the level's card, above «Грати» (it was moved to the settings on 17.11)
+test('menu (1.12): «Грати» has the three difficulty buttons right above the big «Грати», on a phone too (667 x 280) without pushing «Грати» off the screen; a press changes the round and the settings\' row follows', async () => {
+  const ctx = await newContext(browser, { ...LAND, viewport: { width: 667, height: 280 } }, { menu: true });
+  const { page, errors } = await open(ctx, preview + '?nosplash=1&page=play');
+  if (await page.$('#micask:not([hidden])')) await page.click('#asklater');
+  await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 30000 });
+  const look = () => page.evaluate(() => {
+    const r = (el) => el.getBoundingClientRect(), b = [...document.querySelectorAll('#diffpick button')], st = r(document.getElementById('start'));
+    return { names: b.map((x) => x.textContent), vis: b.every((x) => r(x).width > 0 && r(x).height >= 30), above: Math.max(...b.map((x) => r(x).bottom)) <= st.top + 1, startIn: st.bottom <= innerHeight + 1,
+      on: b.filter((x) => x.classList.contains('on')).map((x) => x.dataset.diff).join(), setOn: [...document.querySelectorAll('#diffpick2 button.on')].map((x) => x.dataset.diff).join(), game: window.__game.difficulty };
+  });
+  let r = await look();
+  assert.equal(r.names.length, 3, r.names.join());
+  assert.deepEqual([r.vis, r.above, r.startIn], [true, true, true], JSON.stringify(r));
+  assert.equal(r.on, r.game, 'the lit button is the game\'s difficulty');
+  await page.tap('#diffpick [data-diff="hard"]');
+  r = await look();
+  assert.deepEqual([r.game, r.on, r.setOn], ['hard', 'hard', 'hard'], JSON.stringify(r));
+  await page.tap('#diffpick [data-diff="easy"]');
+  assert.equal((await look()).game, 'easy');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 // B02: the pause menu's «Мікрофон…» and «Прогрес: код» open the «Налаштування» page (they lived on it), not the main menu
 test('menu: the small pause (T6) — «Вийти в меню» opens the new main menu; the summary’s «Меню» too; no old screens', async () => {
   const ctx = await newContext(browser, LAND, { menu: true });

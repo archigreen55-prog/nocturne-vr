@@ -72,7 +72,9 @@ test('hud card: the scale mirrors alert.suspicion and decays, the states 0/1/2, 
   await G(page, () => { const g = window.__game; g.alert.reset(); for (const p of g.guards) { p.meter = 0; p.state = 'task'; p.visible = false; } g.sim(0.2); });
   await frames(page, 4);
   await G(page, () => { document.getElementById('hudmode').value = 'min'; document.getElementById('hudmode').dispatchEvent(new Event('change')); });
-  await frames(page, 4);
+  // the card hides at the panel's next refresh (a frame-phase system, 10 Hz of frame time), not at once: 4 frames' worth of
+  // game time (0.02 s) did not always include one (once on GitHub); wait for it as the checks above do
+  await page.waitForFunction(() => document.querySelector('#hud .gsus').classList.contains('gone'), null, { timeout: 8000 }).catch(() => {});
   assert.equal(await goneOf(page), true, 'minimal mode: no card while calm');
   await G(page, () => { const g = window.__game; g.alert.suspicion = 40; g.sim(0.3); });
   await page.waitForFunction(() => !document.querySelector('#hud .gsus').classList.contains('gone'), null, { timeout: 8000 });   // the HUD refreshes ~10 Hz

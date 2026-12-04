@@ -41,7 +41,7 @@ export class Lobby {
         <div id="netsetup" class="nt-right">
           <p class="nt-h">${esc(S.net.mission)}</p>
           <p id="netgoal" class="nt-goal"></p>
-          <div id="netpick"><div id="netlevels"></div><div class="seg" id="netdiffs"></div></div>
+          <div id="netpick"><div id="netlevels"></div><p class="nt-diff-t">${esc(S.campaign2.difficulty.title)}</p><div class="seg" id="netdiffs"></div></div>
           <p id="netchoice" class="nt-choice"></p>
           <p id="netlock" class="nt-lock" hidden></p>
           <div class="nt-acts"><button id="nethouse" type="button" class="nt-small"></button></div>

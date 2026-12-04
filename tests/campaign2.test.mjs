@@ -7,7 +7,7 @@
 // in hand. These pages run the campaign (`campaign: true`); the classic test game keeps the old rules.
 import assert from 'node:assert/strict';
 import { newContext } from './harness.mjs';
-import { browser, open, test, base, LAND, preview } from './runner.mjs';
+import { browser, open, test, base, LAND, preview, hostHasGuest } from './runner.mjs';
 
 async function camp(url = base, { stars = null, stars2 = null, wallet = null, phone = false } = {}) {
   const ctx = await newContext(browser, phone ? LAND : {}, { menu: true });
@@ -111,7 +111,7 @@ test('campaign v2: three stars on any difficulty (★ goal, ★★ «Тихо»,
   await ctx.close();
 });
 
-test('campaign v2: the level card (menu «Грати») and the board\'s note show the three stars with their money (✓ the won ones), what is new, the round\'s time on this difficulty; the difficulty is in the settings; the summary (phone and board): the checklist, «Ще раз» and «Далі: рівень 2»; the last dacha level says «Далі: Маєток»', async () => {
+test('campaign v2: the level card (menu «Грати») and the board\'s note show the three stars with their money (✓ the won ones), what is new, the round\'s time on this difficulty; the difficulty is on the card (above «Грати») and in the settings, the same choice; the summary (phone and board): the checklist, «Ще раз» and «Далі: рівень 2»; the last dacha level says «Далі: Маєток»', async () => {
   const { ctx, page, errors } = await camp(base, { stars: { rehearsal: S1 } });
   const r = await page.evaluate(async (PLAY) => {
     const g = window.__game, { G } = await import('./src/systems/state.js'), { board } = await import('./src/systems/board.js');
@@ -121,10 +121,17 @@ test('campaign v2: the level card (menu «Грати») and the board\'s note sh
     g.newRound(); g.setDifficulty('medium'); g.setContract('first'); g.sim(0.1); PP.renderPlayPage();
     const rows = () => [...document.querySelectorAll('#lvinfostars .st3')].map((x) => [...x.children].map((c) => c.textContent).join('|'));
     out.card = rows(); out.meta = document.getElementById('lvinfometa').textContent;
-    out.diff = { play: document.getElementById('diffpick').hidden, settings: document.querySelectorAll('#diffpick2 button').length, box: document.getElementById('diffbox').hidden };
-    document.querySelector('#diffpick2 [data-diff="hard"]').click();
-    out.hard = { d: g.difficulty, meta: document.getElementById('lvinfometa').textContent };
-    document.querySelector('#diffpick2 [data-diff="medium"]').click();
+    const on = (sel) => [...document.querySelectorAll(sel + ' button.on')].map((b) => b.dataset.diff).join();
+    const start = document.getElementById('start'), pickBox = document.getElementById('diffpick');
+    out.diff = { play: pickBox.querySelectorAll('button').length, hidden: pickBox.closest('.pl-diff').hidden || pickBox.hidden, settings: document.querySelectorAll('#diffpick2 button').length, box: document.getElementById('diffbox').hidden,
+      above: !!(pickBox.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING), onPlay: on('#diffpick'), onSet: on('#diffpick2') };   // the owner's decision of 1.12: on the card, above «Грати»
+    document.querySelector('#diffpick [data-diff="hard"]').click();
+    out.hard = { d: g.difficulty, meta: document.getElementById('lvinfometa').textContent, onPlay: on('#diffpick'), onSet: on('#diffpick2') };
+    document.querySelector('#diffpick2 [data-diff="easy"]').click();   // the settings' row is the same choice
+    out.easy = { d: g.difficulty, onPlay: on('#diffpick'), onSet: on('#diffpick2') };
+    document.querySelector('#diffpick [data-diff="medium"]').click();
+    // the VR board's level page keeps its «Складність» button
+    G.inVR = true; out.vrBoard = (said(), g.board.buttons.map((b) => b.id + ':' + b.label).filter((b) => b.startsWith('diff'))); G.inVR = false;
     out.note = said();
     play('first', 'medium', (g) => { g.loot.deliver(by('painting')); g.guards[0].doubts = 2; });
     out.board = said(); out.buttons = g.board.buttons.map((b) => b.id + ':' + b.label);
@@ -142,8 +149,11 @@ test('campaign v2: the level card (menu «Грати») and the board\'s note sh
   }, PLAY);
   assert.deepEqual(r.card, ['★|винеси щонайменше $500|+$200|', '★★|тихо: без тривоги й крику|+$300|', '★★★|👂 жодного «?» над сторожем|+$500|'], JSON.stringify(r.card));
   assert.equal(r.meta, 'Нове: сторож ходить · 5:00 на все');
-  assert.deepEqual(r.diff, { play: true, settings: 3, box: false }, 'the difficulty: in the settings, not on the card');
-  assert.deepEqual(r.hard, { d: 'hard', meta: 'Нове: сторож ходить · 4:00 на все' });
+  assert.deepEqual(r.diff, { play: 3, hidden: false, settings: 3, box: false, above: true, onPlay: 'medium', onSet: 'medium' }, JSON.stringify(r.diff) + ' the difficulty: on the card above «Грати» AND in the settings, the same choice');
+  assert.deepEqual([r.hard.onPlay, r.hard.onSet, r.easy.d, r.easy.onPlay, r.easy.onSet], ['hard', 'hard', 'easy', 'easy', 'easy'], JSON.stringify([r.hard, r.easy]) + ' the two rows move together');
+  assert.equal(r.vrBoard.length, 1, `the VR board keeps «Складність»: ${r.vrBoard}`);
+  assert.match(r.vrBoard[0], /^diff:Складність: /);
+  assert.deepEqual(r.hard, { d: 'hard', meta: 'Нове: сторож ходить · 4:00 на все', onPlay: 'hard', onSet: 'hard' });
   for (const t of ['винеси щонайменше $500', 'тихо: без тривоги й крику', '+$200', '+$300', '+$500', 'Нове: сторож ходить']) assert.ok(r.note.includes(t), `the note: ${t} — ${r.note.join(' | ')}`);
   assert.ok(r.board.some((t) => t === '✓ +$200 нова') && r.board.some((t) => t === '✗ «?» ×2'), r.board.join(' | '));
   assert.deepEqual(r.buttons.filter((b) => !b.startsWith('play')), ['again:Ще раз', 'nextlvl:Далі: рівень 2']);
@@ -396,6 +406,7 @@ test('campaign v2 (в): with friends the guest lowers the clock — the host dec
   await host.page.evaluate(() => { const g = window.__game; g.level.doors.find((d) => d.window).openTo(4.0, -13.3, 1.2, 0.3); });
   await guest.page.evaluate(() => { const g = window.__game; g.player.teleport(2.4, -13.0, 0); g.sim(0.1); });
   await run(0.6);
+  await hostHasGuest(host.page, guest.page, () => run(0.1));   // the host has the guest by the clock (runner.mjs)
   await guest.page.evaluate(async () => { const g = window.__game, { G } = await import('./src/systems/state.js'); G.netIntent('take', { i: g.loot.items.findIndex((i) => i.id === 'clock') }); });
   await run(0.8);
   const holds = await guest.page.evaluate(() => { const g = window.__game; return !!(g.hands.desk && g.hands.desk.id === 'clock'); });
@@ -430,11 +441,17 @@ test('campaign v2 (г): «Кабінет» (level 8) — the laptop is the goal,
     g.sim(25, 1 / 30);
     const V = g.guards[0], Z = g.guards[1];
     for (const z of g.guards.slice(1)) z.update = () => null;
+    // Zhora stands still in his guard room upstairs: this is about Valera. The breaker sends the nearest guard going about its business
+    // (distract.js sendToBreaker: the distance, a floor counted as 8 m); Valera's desk is 10.9 m from it. Where Zhora's
+    // round (its order is random) has taken him after 25 s he can be nearer: still on the ground floor or the stairs,
+    // or upstairs right above the boiler room. Then the breaker took him, frozen he never went, and Valera kept his
+    // seat (GitHub, once: «claimed false, sitting true»; here, Zhora put at four such spots: 4 of 4).
+    Z.x = -10.3; Z.z = -9; Z.y = 3;
     out.post = { sitting: V.sitting, x: +V.x.toFixed(1), z: +V.z.toFixed(1) };
     const br = g.devices.list.find((d) => d.kind === 'breaker');
     const { useDevice } = await import('./src/systems/distract.js');
     g.player.teleport(-0.2, -4.0, 0); g.sim(0.1); useDevice(br); g.player.teleport(15, -9, 0); g.sim(9, 1 / 30);   // flip it, step away to the alley
-    out.away = { claimed: br.claimed === V, sitting: V.sitting, d: +Math.hypot(V.x - 9.6, V.z + 9.6).toFixed(1) };
+    out.away = { claimed: br.claimed === V, by: br.claimed === Z ? 'Zhora' : br.claimed ? 'other' : null, sitting: V.sitting, d: +Math.hypot(V.x - 9.6, V.z + 9.6).toFixed(1) };
     out.laptop = g.loot.items.find((i) => i.id === 'm_laptop').takeable;
     const trail = [];
     for (let i = 0; i < 16; i++) { g.sim(5, 1 / 30); trail.push(`${V.state}:${V.sitting ? "s" : ""}${V.x.toFixed(1)},${V.z.toFixed(1)}:${V.queue[0] ? V.queue[0].type + "/" + (V.queue[0].to || []).join("|") + "/" + V.timer.toFixed(0) : "-"}`); }
