@@ -267,9 +267,16 @@ test('coop (Б9): a guest in VR (IWER Quest 3) — the host closed the game: a l
 // a guest says «away» / «back» in its own next frame (net.js guestPresence, after the frame is drawn), not in g.sim(): two of
 // its real frames (1 s at most) before the test goes on. The waits after it (300–400 ms for the message to reach the host)
 // assumed a frame comes at once; on GitHub's machines a frame of two pages drawing in software takes about as long as them
+// a guest's pause takes effect in its own frame (net.js guestPresence sends «away» / «back» there): wait until the guest has
+// sent it, not a fixed time. Two frames or 1 s were not always enough on GitHub (the host never heard «away», 1 run of 3:
+// two pages of one browser share its main thread there, and a frame can come seconds late). Returns how long it took
 const setPaused = (page, v) => page.evaluate(async (v) => {
-  const { G } = await import('./src/systems/state.js'); G.paused = v;
-  await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 1000))]);
+  const { G } = await import('./src/systems/state.js'), t0 = performance.now(); G.paused = v;
+  while (window.__game.net.state().away !== v) {
+    if (performance.now() - t0 > 30000) throw new Error(`the guest did not take ${v ? 'the pause' : 'the end of the pause'} in 30 s: ${JSON.stringify({ hidden: document.hidden, paused: G.paused, net: window.__game.net.state().away })}`);
+    await Promise.race([new Promise((r) => requestAnimationFrame(r)), new Promise((r) => setTimeout(r, 100))]);
+  }
+  return Math.round(performance.now() - t0);
 }, v);
 
 test('coop (Б2): a guest on pause / a call mid-round keeps its place; the host moves things meanwhile; «Продовжити» = the same round, player and world', async () => {
@@ -474,11 +481,11 @@ test('coop (Б2, owner 19.11): a pause in a chase does not save — the body sta
   });
   await chase();
   await run([host.page], 0.3);
-  await setPaused(guest.page, true);
+  const took = await setPaused(guest.page, true);
   await wait(host.page, 300);
   await run([host.page], 0.2);
   r = await remote();
-  assert.deepEqual([r.away, r.held, r.inGame, r.drawn], [true, true, true, true], 'held: ' + JSON.stringify(r));
+  assert.deepEqual([r.away, r.held, r.inGame, r.drawn], [true, true, true, true], 'held: ' + JSON.stringify({ r, pauseTookMs: took, hostStats: await host.page.evaluate(() => window.__game.net.state().stats) }));
   await wait(host.page, 8200);
   await run([host.page], 0.2);
   r = await remote();
