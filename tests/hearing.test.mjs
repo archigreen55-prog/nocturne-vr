@@ -120,11 +120,16 @@ test('levels 0–2 stay passable with the new hearing (campaign): talking 3 s be
   const ctx = await newContext(browser, {}, { menu: true });
   await ctx.addInitScript(() => {
     window.__NOCTURNE_TEST = { pages: 'all', splash: false, campaign: true };
-    localStorage.setItem('nocturne.stars', JSON.stringify({ rehearsal: { medium: 1 }, first: { medium: 1 }, clock: { medium: 1 } }));
+    localStorage.setItem('nocturne.stars', JSON.stringify({ rehearsal: { medium: 1 }, first: { medium: 1 }, chest: { medium: 1 } }));
   });
   const { page, errors } = await open(ctx, base);
+  // levels 0–2 of the campaign's ladder. This test was written (4f12fdb) for the old ladder, whose level 2 was «clock»;
+  // campaign v2 (f81c8e0, merged with it in e68b16e) made «chest» level 2 and «clock» level 5 (the guard sits in the hall
+  // all round, where this test starts the round)
+  const levels = await page.evaluate(() => window.__game.CFG.campaign.levels.filter((l) => l.n <= 2).map((l) => l.id));
+  assert.deepEqual(levels, ['rehearsal', 'first', 'chest'], 'the ladder\'s levels 0–2');
   const out = {};
-  for (const id of ['rehearsal', 'first', 'clock']) {
+  for (const id of levels) {
     out[id] = await page.evaluate((id) => {
       const g = window.__game, P = g.patrol, M = g.CFG.mic, o = {};
       g.newRound(); g.setContract(id); g.newRound(); g.playing = true; o.contract = g.contract.id;   // a contract changes only before the clock
