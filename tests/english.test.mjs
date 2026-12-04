@@ -74,14 +74,17 @@ test('language: an English browser gets English (and keeps it), a Ukrainian or R
   assert.equal(await page.getAttribute('#privacylink', 'href'), 'privacy-en.html');
   assert.equal(await page.evaluate(() => localStorage.getItem('nocturne.lang')), '"en"', 'the browser\'s choice is kept: a saved star must not turn it Ukrainian');
   // the settings: the language row, each language in itself; Українська reloads in Ukrainian, on the settings
-  assert.equal(await page.textContent('[data-t="start.label.lang"]'), 'Language:');
+  assert.equal(await page.getAttribute('.set-lang', 'aria-label'), 'Language:');
   assert.deepEqual(await page.$$eval('#langsel + .seg button', (bs) => bs.map((b) => [b.dataset.value, b.textContent, b.classList.contains('on')])),
-    [['uk', 'Українська', false], ['en', 'English', true]]);
+    [['uk', 'УКР', false], ['en', 'ENG', true]]);
+  // in the settings' heading, inside the screen, not one of the rows (the 12 rows keep their two columns: tests/settings.test.mjs)
+  const box = await page.locator('.set-lang').boundingBox();
+  assert.ok(box && box.x + box.width <= 863 && box.y >= 0 && box.y + box.height <= 80, JSON.stringify(box));
   await Promise.all([page.waitForNavigation({ timeout: 90000 }), fingerPressEl(page, cdp, '#langsel + .seg button[data-value="uk"]')]);
   await page.waitForFunction(() => window.__game, null, { timeout: 90000, polling: 200 });
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'uk');
   assert.equal(await page.isVisible('section[data-page="settings"]'), true, 'back on the settings');
-  assert.equal(await page.textContent('[data-t="start.label.lang"]'), 'Мова:');
+  assert.equal(await page.getAttribute('.set-lang', 'aria-label'), 'Мова:');
   assert.equal(await page.evaluate(() => localStorage.getItem('nocturne.lang')), '"uk"');
   await reloadGame(page);
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'uk', 'remembered over the English browser');

@@ -1,5 +1,6 @@
-// The game's language: the «Мова / Language» row of the settings (index.html #langsel), as many buttons as
-// there are language files (src/i18n/index.js LANGS), each language named in itself. A choice is saved on
+// The game's language: a small switch in the settings' heading (index.html #langsel; not a row: the settings'
+// 12 rows fill two columns on a small phone), as many buttons as there are language files (src/i18n/index.js
+// LANGS), each language in its own letters (УКР / ENG; the full name on hover). A choice is saved on
 // this device and reloads the page on the settings (the texts are read once, when the page loads); with no
 // choice saved the game follows the browser (src/i18n/index.js).
 import { S, LANG, LANGS } from '../i18n/index.js';
@@ -12,7 +13,7 @@ export const language = {
     if (!sel) return;
     for (const code of LANGS) {
       const o = document.createElement('option');
-      o.value = code; o.textContent = S.lang.names[code] || code; o.lang = code;
+      o.value = code; o.textContent = S.lang.short[code] || code; o.lang = code; o.title = S.lang.names[code] || code;
       sel.append(o);
     }
     sel.value = LANG;
