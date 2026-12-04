@@ -163,7 +163,12 @@ test('yard stage 1: new sounds are quiet on the shared bus — a splash is under
     out.splashSpeaker = await lvl(() => P.playSplash({ x: 0, y: 0.05, z: 1 }, 1, g.CFG.placeSound.speakerK), 500);
     const amb = new P.PlaceAmbience();
     amb.update(0.1, 'yard', false); out.notBuilt = amb.layers === null;     // the speaker rule: not even created
-    amb.update(0.1, 'yard', true); await new Promise((x) => setTimeout(x, 2500)); amb.update(0.1, 'yard', true);
+    amb.update(0.1, 'yard', true);
+    // a cricket's voice sounds only while it sings (a song every 5–25 s, the first after 2–12 s); between songs Chrome does
+    // not process its gain at all, and gain.value stays where it was — the fade below is scheduled, the reading is not
+    // updated (0.012 on GitHub's machines: no song during the fade). A silent source (0) on each keeps the reading live
+    for (const q of amb.layers.crickets.cr) { const k = c.createConstantSource(); k.offset.value = 0; k.connect(q.v.input); k.start(); }
+    await new Promise((x) => setTimeout(x, 2500)); amb.update(0.1, 'yard', true);
     out.ambience = await lvl(() => amb.update(0.1, 'yard', true), 2500);
     amb.update(0.1, 'yard', false);
     // asked to stop: the layers' gains fall to ~0 (the audio thread may run behind real time after a heavy test: wait for the fall, not for a fixed time)
