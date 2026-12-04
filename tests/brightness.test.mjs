@@ -164,7 +164,7 @@ test('brightness UI (phone): − / + in 5 steps with the limits, «Надвор�
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('nocturne.brightness'))), 2);
   // «Надворі»: top step + the contrast HUD; off = back to 3/5
   await fingerPressEl(page, cdp, '#outdoorbtn');
-  assert.deepEqual(await page.evaluate(() => [document.body.classList.contains('outdoor'), document.getElementById('brightval').textContent, document.getElementById('outdoorbtn').textContent]), [true, '5/5', 'Надворі: увімкнено']);
+  assert.deepEqual(await page.evaluate(() => [document.body.classList.contains('outdoor'), document.getElementById('brightval').textContent, document.getElementById('outdoorbtn').textContent]), [true, '5/5', 'Граю надворі: увімк']);
   // saved: after a reload still outdoors
   await page.reload(); await page.waitForFunction(() => window.__game);
   assert.equal(await page.evaluate(() => document.body.classList.contains('outdoor')), true);
@@ -179,8 +179,8 @@ test('brightness UI (phone): − / + in 5 steps with the limits, «Надвор�
   await fingerPressEl(page, cdp, '#pausemenu .pm-row .step >> nth=0');
   assert.match(await page.textContent('#pausemenu'), /Яскравість: 4\/5/);
   assert.deepEqual([(await st()).outdoor, await page.evaluate(() => document.body.classList.contains('outdoor'))], [false, false]);
-  await fingerPressEl(page, cdp, '#pausemenu .pm-btn:text-is("Надворі")');
-  assert.match(await page.textContent('#pausemenu'), /Надворі: увімкнено/);
+  await fingerPressEl(page, cdp, '#pausemenu .pm-btn:text-is("Граю надворі")');
+  assert.match(await page.textContent('#pausemenu'), /Граю надворі: увімк/);
   assert.equal(await page.evaluate(() => document.body.classList.contains('outdoor')), true);
   assert.deepEqual(errors, []);
   await ctx.close();

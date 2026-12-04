@@ -155,11 +155,17 @@ test('net: two tabs — the guest joins from the link, the guard sees and catche
     P.x = -4; P.z = 4.2; P.y = 0; P.heading = 0; P.headYaw = 0;
   });
   let chase = null;
+  const trace = [];   // what the guard did, step by step (shown if it never chased the guest)
   for (let i = 0; i < 40 && !chase; i++) {
     await run(pages, 0.25);
-    chase = await host.page.evaluate(() => (window.__game.patrol.state === 'chase' && window.__game.patrol.target && window.__game.patrol.target.remote ? 'remote' : null));
+    const st = await host.page.evaluate(() => {
+      const g = window.__game, P = g.patrol, r = g.net.state().remotes[0] || {};
+      return { s: P.state, m: +P.meter.toFixed(2), v: P.visible, tgt: P.target ? (P.target.remote ? 'guest' : 'host') : null, at: [+P.x.toFixed(1), +P.z.toFixed(1)], guest: [r.x, r.z, r.inGame ? 'in' : 'out'], ph: g.round.phase, caught: g.caughtT >= 0 };
+    });
+    trace.push(st);
+    chase = st.s === 'chase' && st.tgt === 'guest' ? 'remote' : null;
   }
-  assert.equal(chase, 'remote', 'the guard chases the guest');
+  assert.equal(chase, 'remote', `the guard chases the guest: ${JSON.stringify(trace.slice(-8))}`);
   let onGuest = null;   // the next state packet brings it (the network is real time)
   for (let i = 0; i < 20 && onGuest !== 'chase'; i++) { await wait(guest.page, 50); onGuest = await guest.page.evaluate(() => window.__game.guards[0].state); }
   assert.equal(onGuest, 'chase', 'the guest sees the guard chasing');
