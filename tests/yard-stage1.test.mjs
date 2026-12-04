@@ -26,14 +26,19 @@ test('yard stage 1: the barrel and the crates by the porch hide a crouching thie
     // the gnome (config/items.js) stands by the back step: the barrel is not on it
     const gn = g.loot.items.find((i) => i.def.id === 'gnome');
     out.gnomeClear = Math.hypot(gn.def.pos[0] - B.x, gn.def.pos[2] - B.z) > B.r + 0.6;
-    // the guard's way (nav) from the porch to its points is not shut by the new cover
-    out.reach = [[-5, 3.2], [6.5, 3.2], [1.4, 3.8]].map(([x, z]) => g.nav.path(0, 1.6, x, z).length);
+    // the guard's way (nav) from the porch to its points is not shut by the new cover: few nav points and no detour
+    // (the walk at most 1.6 x the straight line). Since 44c38ea the yard has more nav points (both sides of the path, the
+    // old one at [6.5, 3.2] stood in a bush), so the way east is porch → [1.4, 3.8] → [3, 4.4] → [6.2, 4.2] → the goal: 4, was 3
+    out.reach = [[-5, 3.2], [6.5, 3.2], [1.4, 3.8]].map(([x, z]) => {
+      const p = g.nav.path(0, 1.6, x, z); let len = 0, px = 0, pz = 1.6; for (const [a, b] of p) { len += Math.hypot(a - px, b - pz); px = a; pz = b; }
+      return { to: [x, z], n: p.length, detour: +(len / Math.hypot(x, z - 1.6)).toFixed(2) };
+    });
     return out;
   });
   assert.deepEqual(r.barrel, { crouched: true, standing: false });
   assert.deepEqual(r.crates, { crouched: true, standing: false });
   assert.equal(r.gnomeClear, true);
-  assert.ok(r.reach.every((n) => n >= 1 && n <= 3), JSON.stringify(r.reach));
+  assert.ok(r.reach.every((w) => w.n >= 1 && w.n <= 4 && w.detour <= 1.6), JSON.stringify(r.reach));
   assert.deepEqual(errors, []);
   await ctx.close();
 });
