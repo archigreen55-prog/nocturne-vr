@@ -35,17 +35,21 @@ test('VR regression (IWER Quest 3): enter VR, walk with the stick, snap turn, pi
   const yaw1 = await page.evaluate(() => window.__game.player.yaw);
   const turned = Math.abs(((yaw1 - p0.yaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
   assert.ok(Math.abs(turned - Math.PI / 4) < 0.05, `snap turn ${(turned * 180 / Math.PI).toFixed(1)}°`);
-  // right controller onto the nearest one-handed item (in rig space), squeeze
+  // right controller onto the nearest one-handed item the hand may take (in rig space), squeeze. Since 84afbfc (reach) a hand
+  // through a wall, a closed door or a floor takes nothing, and from the street every item is behind the fence or the house's
+  // walls: first into the house, by the cans (as the VR throw test, throw.test.mjs)
+  await page.evaluate(() => window.__game.player.teleport(-5.5, -1.6, Math.PI));
+  await page.waitForTimeout(300);
   const held = await page.evaluate(async () => {
-    const g = window.__game, h = g.player.head;
-    const it = g.loot.items.filter((i) => !i.twoHanded).sort((a, b) => a.mesh.position.distanceTo(h) - b.mesh.position.distanceTo(h))[0];
+    const g = window.__game, h = g.player.head, reachable = (i) => g.hands.canReach(i, i.centre(new g.THREE.Vector3()));
+    const it = g.loot.items.filter((i) => !i.twoHanded && reachable(i)).sort((a, b) => a.mesh.position.distanceTo(h) - b.mesh.position.distanceTo(h))[0];
     const local = g.player.rig.worldToLocal(it.mesh.getWorldPosition(new g.THREE.Vector3()));
     const c = window.__xrDevice.controllers.right;
     c.position.set(local.x, local.y, local.z);
     await new Promise((r) => setTimeout(r, 300));
     c.updateButtonValue('squeeze', 1);
     await new Promise((r) => setTimeout(r, 400));
-    return { name: it.name, held: g.hands.heldItems().map((i) => i.name) };
+    return { name: it.name, held: g.hands.heldItems().map((i) => i.name), at: it.mesh.position.toArray().map((v) => +v.toFixed(1)), head: [+h.x.toFixed(1), +h.z.toFixed(1)] };
   });
   assert.deepEqual(held.held, [held.name], `holding ${JSON.stringify(held)}`);
   await page.evaluate(() => window.__game.renderer.xr.getSession().end());

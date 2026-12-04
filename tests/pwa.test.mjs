@@ -30,7 +30,7 @@ test('home-screen app: manifest and icons; Android install button (finger); iPho
   await ctx.close();
   const ictx = await newContext(browser, { ...devices['iPhone 15 landscape'] });
   const ip = await open(ictx, base);
-  assert.match(await ip.page.textContent('#installnote'), /«Поділитися».*«На початковий екран».*окреме сховище/);
+  assert.match(await ip.page.textContent('#installnote'), /«Поділитися».*«На початковий екран».*Мікрофон там доведеться налаштувати ще раз/);   // texts stage В (3420e2f): the separate storage told as «set the mic up again»
   await ictx.close();
 });
 

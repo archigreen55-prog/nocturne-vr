@@ -238,7 +238,7 @@ test('saving: the wallet and the upgrades survive a reload; the progress code (T
   await reloadGame(page);
   const kept = await page.evaluate(() => ({ w: JSON.parse(localStorage.getItem('nocturne.wallet')), line: document.getElementById('walletline').textContent, grab: window.__game.CFG.loot.crystal.grabSpeed }));
   assert.equal(kept.w.cash, 2200); assert.deepEqual(kept.w.owned, ['gloves']);
-  assert.match(kept.line, /\$2,200 · апгрейдів: 1/);
+  assert.match(kept.line, /\$2,200 · покупок: 1/);   // texts stage В (3420e2f): «покупок», not «апгрейдів»
   assert.equal(kept.grab, 2, 'the upgrade is on after a reload');
   const moved = await page.evaluate(async () => {
     const P = await import('./src/game/progress.js');
@@ -271,7 +271,8 @@ test('phone: the shop of the menu by finger from a paused round (buy, «Є ✓»
   const { ctx, page, errors, cdp } = await playPhone();
   await page.evaluate(() => { const g = window.__game; g.patrol.update = () => null; g.lurker.update = () => {}; localStorage.setItem('nocturne.wallet', JSON.stringify({ cash: 1000, earned: 1000, spent: 0, owned: [], paid: {}, log: [] })); g.menu.refresh(); });
   // T6: the pause is small — «Вийти в меню» → «Магазин» (the menu's page) → «Грати» back into the round
-  const shopRow = (id) => `#shoplist [data-shop="${id}"] button`;
+  // the row's buy button: an upgrade's row has a «?» after it too (crew guide, 8eb3278: .shq)
+  const shopRow = (id) => `#shoplist [data-shop="${id}"] button:not(.shq)`;
   const toShop = async () => {
     await fingerPressEl(page, cdp, '#touch .pause');
     await page.waitForFunction(() => window.__game.paused);

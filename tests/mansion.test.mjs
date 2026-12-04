@@ -593,7 +593,7 @@ test('mansion (M5): the map has its own contracts 8–14 (9 and 11 locked, grey)
   });
   assert.match(rules.goal10, /4 речі з 2-го поверху/);
   assert.match(rules.goal12, /підміни/);
-  assert.match(rules.goal9, /недоступно/);
+  assert.match(rules.goal9, /^незабаром$/, 'a locked contract\'s goal is its own «незабаром» (texts stage В, 3420e2f: not «недоступно — …»)');
   assert.deepEqual([rules.p10.done, rules.p10b.done], [false, true], `contract 10 counts upstairs items: ${rules.p10.text} → ${rules.p10b.text}`);
   assert.equal(rules.e10.goal, true, `contract 10 met: ${JSON.stringify(rules.e10)}`);
   assert.equal(rules.e9.goal, false, 'a locked contract never passes');
@@ -640,7 +640,8 @@ test('mansion (M5): the board\'s «Карта» page lists both maps, the other 
   await p2.waitForFunction(() => window.__game.board.buttons.some((x) => x.id === 'map:mansion'), null, { timeout: 15000, polling: 100 }).catch(() => {});
   const main = await p2.evaluate(() => window.__game.board.buttons.map((x) => ({ id: x.id, enabled: x.enabled, label: x.label })));
   const m2 = main.find((x) => x.id === 'map:mansion');
-  assert.ok(m2 && !m2.enabled && /🔒 8★ \(є 0\)/.test(m2.label), `main site: ${JSON.stringify(main)}`);
+  // texts stage В (3420e2f): a lock says what is left — 8★ needed, none yet: «Ще 8★ у попередніх будинках» (was «8★ (є 0)»)
+  assert.ok(m2 && !m2.enabled && /🔒 Ще 8★ у попередніх будинках/.test(m2.label), `main site: ${JSON.stringify(main)}`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -709,33 +710,44 @@ test('mansion (walls): the flashlight and Zhora\'s lamp stop at the mansion\'s w
 // The wall tests of both lights on the phone (software rendering here: the ratio counts, not the times):
 // Zhora's lamp close by in the gallery, Valera's beam filling the screen in the hall, the garden; the page
 // with the wall test and without it (?flashwalls=off), median of 30 frames. FLASH_FPS=1 prints the numbers.
-async function mansionFrames(query) {
+// Both pages are open at once and take their frames in turns (10 at a time, off-on, on-off, off-on): measured one
+// page after the other, the machine's own speed changed between the two by up to ±10 % in a full run (the garden,
+// where the wall test costs next to nothing, came out 11 % cheaper with it), and that went into the 15 %.
+async function mansionPage(query) {
   const ctx = await mctx(browser, { ...devices['Pixel 7 landscape'] });
   await ctx.addInitScript(() => localStorage.setItem('nocturne.tutorial', JSON.stringify({ done: true })));
   const { page, errors } = await open(ctx, mansion + query);
-  const r = await page.evaluate(() => {
+  await page.evaluate(() => {
     const g = window.__game, gl = g.renderer.getContext(), px = new Uint8Array(4), S = new g.THREE.Vector3(), T = new g.THREE.Vector3();
     g.renderer.setAnimationLoop(null);
     g.patrol.update = () => null; g.patrol2.update = () => null;
     const frame = () => { const t0 = performance.now(); g.renderer.render(g.scene, g.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t0; };
-    const med = () => { for (let i = 0; i < 6; i++) frame(); const t = Array.from({ length: 30 }, frame).sort((a, b) => a - b); return +t[15].toFixed(1); };
     const guard = (P, x, z, heading, y = 0) => { P.x = x; P.z = z; P.y = y; P.heading = heading; P.headYaw = 0; P.place(); };
     const settle = () => { g.sim(1 / 72); g.scene.updateMatrixWorld(true); };
-    const out = {};
-    guard(g.patrol, 2, -8.5, Math.PI / 2); settle();
-    g.patrol.spot.getWorldPosition(S); g.patrol.spotTarget.getWorldPosition(T);
-    const fx = T.x - S.x, fz = T.z - S.z, fl = Math.hypot(fx, fz) || 1;
-    g.player.teleport(S.x - fx / fl * 1.2, S.z - fz / fl * 1.2, Math.atan2(-fx, -fz), 0); g.player.lookPitch = -0.3; g.level.setFloorVisible(0); settle(); out.beam = med();
-    guard(g.patrol2, 4, -8.5, Math.PI / 2, 3); g.player.teleport(5.5, -8.5, Math.PI / 2, 3); g.player.lookPitch = -0.1; g.level.setFloorVisible(1); settle(); out.lamp = med();
-    g.player.teleport(15, 3, Math.PI / 2, 0); g.player.lookPitch = 0; g.level.setFloorVisible(0); settle(); out.garden = med();
-    return out;
+    const scenes = {
+      beam() {
+        guard(g.patrol, 2, -8.5, Math.PI / 2); settle();
+        g.patrol.spot.getWorldPosition(S); g.patrol.spotTarget.getWorldPosition(T);
+        const fx = T.x - S.x, fz = T.z - S.z, fl = Math.hypot(fx, fz) || 1;
+        g.player.teleport(S.x - fx / fl * 1.2, S.z - fz / fl * 1.2, Math.atan2(-fx, -fz), 0); g.player.lookPitch = -0.3; g.level.setFloorVisible(0); settle();
+      },
+      lamp() { guard(g.patrol2, 4, -8.5, Math.PI / 2, 3); g.player.teleport(5.5, -8.5, Math.PI / 2, 3); g.player.lookPitch = -0.1; g.level.setFloorVisible(1); settle(); },
+      garden() { g.player.teleport(15, 3, Math.PI / 2, 0); g.player.lookPitch = 0; g.level.setFloorVisible(0); settle(); },
+    };
+    window.__frames = { scene(k) { scenes[k](); for (let i = 0; i < 6; i++) frame(); }, take: (n) => Array.from({ length: n }, frame) };
   });
-  assert.deepEqual(errors, []);
-  await ctx.close();
-  return r;
+  return { ctx, page, errors };
 }
 test('mansion (walls): a frame with the lamp or the beam on screen costs at most 15 % more with the wall tests than without (phone)', async () => {
-  const off = await mansionFrames('&flashwalls=off'), on = await mansionFrames('');
+  const pages = { off: await mansionPage('&flashwalls=off'), on: await mansionPage('') }, off = {}, on = {};
+  const med = (t) => +t.sort((a, b) => a - b)[t.length >> 1].toFixed(1);
+  for (const k of ['beam', 'lamp', 'garden']) {
+    const t = { off: [], on: [] };
+    for (const w of ['off', 'on']) await pages[w].page.evaluate((k) => window.__frames.scene(k), k);
+    for (const order of [['off', 'on'], ['on', 'off'], ['off', 'on']]) for (const w of order) t[w].push(...await pages[w].page.evaluate(() => window.__frames.take(10)));
+    off[k] = med(t.off); on[k] = med(t.on);
+  }
+  for (const w of ['off', 'on']) { assert.deepEqual(pages[w].errors, []); await pages[w].ctx.close(); }
   const info = Object.keys(off).map((k) => `${k}: ${off[k]} → ${on[k]} ms (${((on[k] / off[k] - 1) * 100).toFixed(1)} %)`).join('; ');
   if (process.env.FLASH_FPS) console.log('  mansion wall tests: ' + info);
   assert.ok(on.lamp <= off.lamp * 1.15 && on.beam <= off.beam * 1.15, info);

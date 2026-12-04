@@ -1,6 +1,7 @@
 // The dacha's yard, stage 1 (claude/dacha-yard-stage1): cover by the porch (a barrel, crates), the gate as a door,
 // puddles that splash, the place's sounds under the microphone rule, level 0's guide.
 import assert from 'node:assert/strict';
+import { installBusMeter } from './busMeter.mjs';
 import { newContext } from './harness.mjs';
 import { browser, open, test, base } from './runner.mjs';
 
@@ -25,14 +26,19 @@ test('yard stage 1: the barrel and the crates by the porch hide a crouching thie
     // the gnome (config/items.js) stands by the back step: the barrel is not on it
     const gn = g.loot.items.find((i) => i.def.id === 'gnome');
     out.gnomeClear = Math.hypot(gn.def.pos[0] - B.x, gn.def.pos[2] - B.z) > B.r + 0.6;
-    // the guard's way (nav) from the porch to its points is not shut by the new cover
-    out.reach = [[-5, 3.2], [6.5, 3.2], [1.4, 3.8]].map(([x, z]) => g.nav.path(0, 1.6, x, z).length);
+    // the guard's way (nav) from the porch to its points is not shut by the new cover: few nav points and no detour
+    // (the walk at most 1.6 x the straight line). Since 44c38ea the yard has more nav points (both sides of the path, the
+    // old one at [6.5, 3.2] stood in a bush), so the way east is porch → [1.4, 3.8] → [3, 4.4] → [6.2, 4.2] → the goal: 4, was 3
+    out.reach = [[-5, 3.2], [6.5, 3.2], [1.4, 3.8]].map(([x, z]) => {
+      const p = g.nav.path(0, 1.6, x, z); let len = 0, px = 0, pz = 1.6; for (const [a, b] of p) { len += Math.hypot(a - px, b - pz); px = a; pz = b; }
+      return { to: [x, z], n: p.length, detour: +(len / Math.hypot(x, z - 1.6)).toFixed(2) };
+    });
     return out;
   });
   assert.deepEqual(r.barrel, { crouched: true, standing: false });
   assert.deepEqual(r.crates, { crouched: true, standing: false });
   assert.equal(r.gnomeClear, true);
-  assert.ok(r.reach.every((n) => n >= 1 && n <= 3), JSON.stringify(r.reach));
+  assert.ok(r.reach.every((w) => w.n >= 1 && w.n <= 4 && w.detour <= 1.6), JSON.stringify(r.reach));
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -144,19 +150,25 @@ test('yard stage 1: the microphone rule — no microphone: full volume and the a
 
 test('yard stage 1: new sounds are quiet on the shared bus — a splash is under the patrol step of the calibration (and 5 dB lower again at the speaker rule), the ambience is far under it and fades in; the ambience is silent when the rule says speaker; the system plays nothing off the dacha', async () => {
   const ctx = await newContext(browser);
+  await ctx.addInitScript(installBusMeter);
   const { page, errors } = await open(ctx, base + '?map=dacha');
   const r = await page.evaluate(async () => {
     const A = await import('./src/audio/audio.js'), P = await import('./src/audio/placeSfx.js'), g = window.__game;
     const c = A.unlockAudio(); await new Promise((x) => setTimeout(x, 300));
     const out = { state: c && c.state };
-    const lvl = async (fn, ms) => { fn(); let m = -100, sum = 0, n = 0; const t0 = performance.now(); while (performance.now() - t0 < ms) { const d = A.gameBusDb(); if (d > m) m = d; sum += Math.pow(10, d / 10); n++; await new Promise((x) => setTimeout(x, 8)); } return { peak: m, mean: 10 * Math.log10(sum / n + 1e-12) }; };
+    const lvl = (fn, ms) => window.__busMeter.measure(fn, ms);   // { peak, mean } of gameBusDb(), on the audio thread (tests/busMeter.mjs)
     const v = new A.Voice3D(1, false);
     out.step = await lvl(() => A.playStep(v, 1), 400);
     out.splash = await lvl(() => P.playSplash({ x: 0, y: 0.05, z: 1 }, 1, 1), 500);
     out.splashSpeaker = await lvl(() => P.playSplash({ x: 0, y: 0.05, z: 1 }, 1, g.CFG.placeSound.speakerK), 500);
     const amb = new P.PlaceAmbience();
     amb.update(0.1, 'yard', false); out.notBuilt = amb.layers === null;     // the speaker rule: not even created
-    amb.update(0.1, 'yard', true); await new Promise((x) => setTimeout(x, 2500)); amb.update(0.1, 'yard', true);
+    amb.update(0.1, 'yard', true);
+    // a cricket's voice sounds only while it sings (a song every 5–25 s, the first after 2–12 s); between songs Chrome does
+    // not process its gain at all, and gain.value stays where it was — the fade below is scheduled, the reading is not
+    // updated (0.012 on GitHub's machines: no song during the fade). A silent source (0) on each keeps the reading live
+    for (const q of amb.layers.crickets.cr) { const k = c.createConstantSource(); k.offset.value = 0; k.connect(q.v.input); k.start(); }
+    await new Promise((x) => setTimeout(x, 2500)); amb.update(0.1, 'yard', true);
     out.ambience = await lvl(() => amb.update(0.1, 'yard', true), 2500);
     amb.update(0.1, 'yard', false);
     // asked to stop: the layers' gains fall to ~0 (the audio thread may run behind real time after a heavy test: wait for the fall, not for a fixed time)

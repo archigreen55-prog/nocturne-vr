@@ -98,17 +98,21 @@ test('boot: the network drops for a second while the game loads (airplane mode),
         await page.goto(site.base); await up(page); await swReady(page);
         site.bump('0.6.0-air.' + Date.now());   // a new deploy: the modules come from the network again
       }
-      // the network goes the moment the page asks for its first module, and comes back a second later
-      let cut = false;
+      // the network goes the moment the page asks for its first module, and comes back a second later. The game can be up
+      // before that second is over: the context is closed only once the network is back (a timer left behind called
+      // setOffline on a closed context, and its unhandled rejection ended the whole run on GitHub's machines)
+      let cut = false, back = null;
       page.on('request', (r) => {
         if (cut || !/\/src\/.*\.js\?v=/.test(r.url())) return;
         cut = true;
-        ctx.setOffline(true).then(() => setTimeout(() => ctx.setOffline(false), 1000));
+        back = ctx.setOffline(true).then(() => new Promise((res) => setTimeout(res, 1000))).then(() => ctx.setOffline(false));
+        back.catch(() => {});   // if the test fails before awaiting it, its browser is closed under it: nothing to report
       });
       await page.goto(site.base, { waitUntil: 'commit' });
       await up(page, 90000);
       assert.equal(cut, true, `sw ${sw}: the network was cut`);
       assert.equal(await page.locator('#bootfail').count(), 0, `sw ${sw}`);
+      await back;
       await ctx.close();
     }
   } finally { await site.close(); }

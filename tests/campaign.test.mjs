@@ -131,14 +131,23 @@ test('mechanics one level at a time (campaign v2): no cans before 3, Шафни�
 
 test('the rehearsal: Petrovych sits down in his armchair and stays; the clock stands («Годинник стоїть»); two items in the van = the goal, one star, no bonus; the result: «Ще раз» and «Далі: рівень 1», which starts level 1', async () => {
   const { ctx, page, errors } = await camp();
-  const r = await page.evaluate(async () => {
-    const g = window.__game, out = {}, { G } = await import('./src/systems/state.js'), { board } = await import('./src/systems/board.js');
+  const r0 = await page.evaluate(async () => {
+    const g = window.__game, out = {};
     g.newRound(); g.playing = true;
     g.sim(40, 1 / 30);                                  // he walks to the armchair
     out.sitting = g.patrol.sitting;
     out.goal = g.goalText(g.contract, g.loot.items);
     g.player.teleport(0, 2, 0); g.sim(0.5);             // away from the van: the round begins
     out.phase = g.round.phase; out.flash = g.flashText;
+    return out;
+  });
+  // a flat screen (this PC) is told by the banner «ПІШЛИ!» — «Репетиція: час не йде»; the flash of it is the headset's
+  // alone (texts stage В, 3420e2f: «the headset alone gets the flash (the flat screens have the banner)»). The banner
+  // comes with the next drawn frame (systems/goBanner.js runs after the frame, not in g.sim).
+  await page.waitForFunction(() => { const e = document.getElementById('gobanner'); return e && e.classList.contains('on'); }, null, { timeout: 8000 });
+  r0.banner = await page.evaluate(() => { const e = document.getElementById('gobanner'); return [e.querySelector('b').textContent, e.querySelector('span').textContent]; });
+  const r = await page.evaluate(async (out) => {
+    const g = window.__game, { G } = await import('./src/systems/state.js'), { board } = await import('./src/systems/board.js');
     g.sim(20, 1 / 30);
     out.t = g.round.t; out.clock = Math.round(g.round.clock); out.time = g.CFG.round.time;
     out.stillSitting = g.patrol.sitting;
@@ -158,11 +167,12 @@ test('the rehearsal: Petrovych sits down in his armchair and stays; the clock st
     g.pressBoard('nextlvl'); g.sim(0.2);
     out.next = { contract: g.contract.id, phase: g.round.phase };
     return out;
-  });
+  }, r0);
   assert.equal(r.sitting, true, 'in the armchair');
   assert.equal(r.goal, 'винеси 2 будь-які речі');
   assert.equal(r.phase, 'heist');
-  assert.equal(r.flash, 'Репетиція: час не йде');
+  assert.deepEqual(r.banner, ['ПІШЛИ!', 'Репетиція: час не йде'], 'the flat screen\'s banner says the clock stands');
+  assert.notEqual(r.flash, 'Репетиція: час не йде', 'not the flash too: on a flat screen it is said once, by the banner');
   assert.equal(r.t, 0, 'the clock does not run');
   assert.equal(r.clock, r.time);
   assert.equal(r.stillSitting, true, 'he stays in the chair');

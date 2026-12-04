@@ -116,7 +116,7 @@ test('phone mic wizard (5 steps, by finger): silence, the game\'s own sounds thr
   await fingerPressEl(page, cdp, '#calbtn');
   await page.waitForFunction(() => /^Готово/.test(document.getElementById('calstep').textContent), null, { timeout: 45000 });
   assert.equal(await page.evaluate(() => window.__game.mic.cal.bleed), -80);
-  assert.match(await page.textContent('#calstep'), /навушники/);
+  assert.match(await page.textContent('#calstep'), /Чудово: мікрофон не чує звуків гри\./);   // texts stage Б (1843dc6): was «…(навушники?)…»
   // the board at the van (tap) runs the same 5-step wizard on a phone
   await page.evaluate(() => { const g = window.__game; g.pressBoard('micpage'); g.sim(0.1); });
   assert.ok(await page.evaluate(() => window.__game.board.buttons.some((b) => b.id === 'cal' && b.label === 'Налаштувати (30 с)')), 'phone board: «Налаштувати (30 с)»');

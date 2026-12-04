@@ -1,0 +1,87 @@
+# The full test run (every tests/*.test.mjs), by hand: Actions -> «Tests (full)» -> Run workflow.
+# ~40 min on one machine, so it is split into parallel jobs (SHARD=i/n, tests/runner.mjs): each job takes
+# every n-th test. The quarantined tests (tests/quarantine.mjs) run too: their failures are listed in the
+# job's summary but do not turn it red; a quarantined test that passes says so.
+# Every push and pull request runs the smoke set instead (tests.yml).
+name: Tests (full)
+
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: 'Parallel jobs'
+        type: choice
+        options: ['1', '2', '4', '6', '8']
+        default: '6'
+      quarantined:
+        description: 'Quarantined tests: run (listed, not counted), skip, or only them'
+        type: choice
+        options: ['run', 'skip', 'only']
+        default: 'run'
+      only:
+        description: 'Only the tests whose name contains this (empty: all)'
+        type: string
+        default: ''
+      repeat:
+        description: 'Run every chosen test this many times (measuring a flaky test)'
+        type: string
+        default: '1'
+
+permissions:
+  contents: read
+
+concurrency:              # one full run per branch at a time: a second one started by hand waits, none is cut short
+  group: full-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.s.outputs.shards }}
+    steps:
+      - id: s
+        run: echo "shards=[$(seq -s, 1 "$N")]" >> "$GITHUB_OUTPUT"
+        env:
+          N: ${{ inputs.shards || '6' }}
+
+  full:
+    needs: plan
+    runs-on: ubuntu-24.04     # the pinned Playwright (1.56) installs no browser on ubuntu-latest (26.04)
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # tests/version.test.mjs follows the history of version.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Chromium (the build of the pinned Playwright)
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Fonts as in the cloud dev container (Inter for sans-serif; tests/fonts)
+        run: |
+          sudo apt-get install -y --no-install-recommends fonts-inter
+          sudo cp tests/fonts/56-prefer-inter.conf /etc/fonts/conf.d/
+          fc-cache -f >/dev/null; fc-match sans-serif; fc-match system-ui
+      - name: Tests, slice ${{ matrix.shard }} of ${{ inputs.shards || '6' }}
+        run: npm test 2>&1 | tee full-${{ matrix.shard }}.log; exit ${PIPESTATUS[0]}
+        env:
+          SHARD: ${{ matrix.shard }}/${{ inputs.shards || '6' }}
+          QUARANTINED: ${{ inputs.quarantined || 'run' }}
+          ONLY: ${{ inputs.only }}
+          REPEAT: ${{ inputs.repeat || '1' }}
+          TIMINGS: full-timings-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-log-${{ matrix.shard }}
+          path: |
+            full-${{ matrix.shard }}.log
+            full-timings-${{ matrix.shard }}.json
+          retention-days: 14

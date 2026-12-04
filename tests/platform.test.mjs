@@ -141,7 +141,7 @@ test('preview: version marked, settings saved apart, main site values read until
   let { page } = await open(ctx, base);
   await page.selectOption('#difficulty', 'hard');
   await page.goto(preview); await page.waitForFunction(() => window.__game, null, { polling: 200 });
-  assert.match(await page.textContent('#version'), /тестова \(превʼю\)/);
+  assert.match(await page.textContent('#version'), /^версія \S+ · тестова$/);   // texts stage В (3420e2f): «· тестова», no «(превʼю)»
   assert.equal(await page.inputValue('#difficulty'), 'hard', 'reads the main site value');
   await page.selectOption('#difficulty', 'easy');
   const store = await page.evaluate(() => ({ main: localStorage.getItem('nocturne.difficulty'), prev: localStorage.getItem('nocturne.preview.difficulty') }));
