@@ -6,6 +6,9 @@
 name: Render trailer shots
 
 on:
+  push:                       # TEMPORARY: GitHub lists a workflow that is not on main only once it has run; removed in the next commit
+    branches: [ccr-86dca5bd-046dfl]
+    paths: ['.github/workflows/trailer.yml']
   workflow_dispatch:
     inputs:
       shots:
@@ -87,9 +90,9 @@ jobs:
       - name: Render ${{ matrix.shot }}
         env:
           SHOT: ${{ matrix.shot }}
-          SIZES: ${{ inputs.sizes }}
-          HUD: ${{ inputs.hud }}
-          SOUND: ${{ inputs.sound }}
+          SIZES: ${{ inputs.sizes || 'v,h' }}
+          HUD: ${{ inputs.hud || 'shot' }}
+          SOUND: ${{ github.event_name == 'workflow_dispatch' && !inputs.sound && 'false' || 'true' }}
         run: |
           args=(--shots "$SHOT" --sizes "$SIZES" --report "report-$SHOT.json")
           [ "$HUD" != "shot" ] && args+=(--hud "$HUD")
