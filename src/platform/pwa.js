@@ -4,7 +4,10 @@
 // The service worker never keeps an old version: pages come from the network first (the cache only
 // when offline), and every module URL carries ?v=<version> (see sw.js); a new worker takes over once the
 // game here is up. ?nosw removes it.
+// Not in a frame of another page nor on itch.io (src/platform/embed.js): neither the worker nor the install line —
+// itch.io answers 403 for the folder address the worker keeps («./») and gives every upload a new address.
 import { bindPress } from '../ui/press.js';
+import { APP_HERE, EMBEDDED } from './embed.js';
 import { S } from '../i18n/index.js';
 
 const state = { standalone: false, sw: 'none', swVersion: null, controlled: false, prompt: null, installed: false, errors: [] };
@@ -16,7 +19,8 @@ export function setupPwa({ phone, ios, preview, onChange }) {
   const params = new URLSearchParams(location.search);
 
   // ---- service worker ----
-  if ('serviceWorker' in navigator) {
+  if (!APP_HERE) state.sw = EMBEDDED ? 'off (in a frame)' : 'off (itch.io)';
+  else if ('serviceWorker' in navigator) {
     if (params.has('nosw')) {
       // escape hatch: drop this scope's worker and its caches
       navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => { if (new URL(r.scope).pathname === new URL('./', location.href).pathname) r.unregister(); }));
@@ -47,7 +51,7 @@ export function setupPwa({ phone, ios, preview, onChange }) {
   function ask() { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('version'); }
 
   // ---- install (phone only) ----
-  if (!phone) return;
+  if (!phone || !APP_HERE) return;
   const row = $('installrow'), btn = $('installbtn'), note = $('installnote');
   const show = (text, withButton = false) => { row.hidden = false; note.textContent = text; btn.hidden = !withButton; };
   const pv = preview ? S.pwa.preview : '';
