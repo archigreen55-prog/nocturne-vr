@@ -109,7 +109,6 @@ test('coop (Б10): no false alarm when the relays answer; a guest without relays
 // ---------- Б9 ----------
 // a room with the host and one guest, both in the round («Почати»), the guards and lurkers still
 async function roundOfTwo(ctx, code, { guestCfg = {}, hostCfg = {} } = {}) {
-  await ctx.addInitScript(noMouseLock);   // two PC pages: neither captures the mouse (noMouseLock, below)
   const host = await open(ctx, base + '?net=local');
   await host.page.evaluate(([code, cfg]) => { Object.assign(window.__game.CFG.net, cfg); return window.__game.net.open(code, 'host', 'Аня', 'zoya'); }, [code, hostCfg]);
   const guest = await open(ctx, base + `?room=${code}&net=local`);
@@ -127,10 +126,8 @@ async function roundOfTwo(ctx, code, { guestCfg = {}, hostCfg = {} } = {}) {
 // Two players' pages in one browser share its focus and its one captured mouse (pointer lock), which two real players never
 // do: which page holds the mouse, and whether it keeps it when the test clicks in the other page, depends on the browser's
 // build and timing. A PC page that loses the mouse goes to its menu (desktop.js pause2D, as Esc does): the guest «leaves
-// the game» in the middle of a test, and a guest away longer than awayDropAfter s loses its item (Р1-C failed so on GitHub's
-// machines once, the guest's pickup gone at once). Every round of two (roundOfTwo) has no page get the mouse, as in a
-// browser that refuses it (the game plays on; a click asks again). What a real PC guest sees when the card frees its
-// mouse: the report of 2026-12-04, an open question.
+// the game» in the middle of a test. Here no page gets the mouse, as in a browser that refuses it (the game plays on; a
+// click asks again). What a real PC guest sees when the card frees its mouse: the report of 2026-12-04, an open question.
 function noMouseLock() {
   Element.prototype.requestPointerLock = function () { return Promise.reject(new DOMException('the tests: no pointer lock', 'NotSupportedError')); };
 }
@@ -169,6 +166,7 @@ test('coop (Б9): the host closes the game mid-round — the guest’s card «Х
 
 test('coop (Б9): a silent host — «Хост не відповідає…» with «Чекати»; the host back = the card goes by itself; «Чекати» hides it a while', async () => {
   const ctx = await newContext(browser, { viewport: { width: 1000, height: 700 } });
+  await ctx.addInitScript(noMouseLock);
   const { host, guest, pages } = await roundOfTwo(ctx, '727272', { guestCfg: { hostLostAfter: 1.5, hostWaitMore: 4, rejoinEvery: 600 } });
   await host.page.evaluate(() => { window.__game.net.sim.cut = true; });
   await wait(guest.page, 2200);
@@ -357,14 +355,24 @@ test('coop (Б2): Р1-C — after awayDropAfter its item falls where it stood; n
     return g.loot.items.indexOf(it);
   });
   await run(pages, 0.6);
+  // the host takes an item for a guest only where it has that guest, within 2.5 m and with nothing between (net.js hostIntent),
+  // and it moves its picture of the guest in its own step, from the guest's messages: a busy page reads those late and in a
+  // batch, the «take» with them, judged by where it had the guest before. On GitHub's machines the host turned the take down
+  // twice (nobody away or paused); here the same with the host kept busy 2.5 s while the guest moved and took. A real player
+  // walks there; here, take once the host has the guest by the item
+  const fy = await guest.page.evaluate(() => window.__game.player.floorY || 0);
+  const hostView = () => host.page.evaluate(async ([i, fy]) => {
+    const g = window.__game, it = g.loot.items[i], r = g.net.state().remotes[0], { reachClear } = await import('./src/game/reach.js');
+    const c = new g.THREE.Vector3(); it.centre(c);
+    return { dist: r ? +Math.hypot(it.mesh.position.x - r.x, it.mesh.position.z - r.z).toFixed(2) : null, reach: !!r && reachClear(g.level, r.x, r.z, fy, c.x, c.y, c.z, it.r), state: it.state, held: !!it.held };
+  }, [item, fy]);
+  let pre = await hostView();
+  for (let k = 0; k < 40 && !(pre.dist !== null && pre.dist < 1); k++) { await run(pages, 0.1); pre = await hostView(); }
   await guest.page.evaluate(async (i) => { const { G } = await import('./src/systems/state.js'); G.netIntent('take', { i }); }, item);
   await run(pages, 0.8);
-  // what the host saw (it takes an item for a guest within 2.5 m of where it has the guest, and drops it after awayDropAfter s
-  // of the guest's pause)
   const took = await host.page.evaluate((i) => { const g = window.__game, it = g.loot.items[i], s = g.net.state(), r = s.remotes[0] || {};
-    return { holder: it.netHolder || '', state: it.state, dist: +Math.hypot(it.mesh.position.x - r.x, it.mesh.position.z - r.z).toFixed(2), away: r.away, lost: r.lost, intents: s.stats.intents, paused: g.paused }; }, item);
-  const guestNow = await guest.page.evaluate(() => ({ paused: window.__game.paused, away: window.__game.net.state().away }));
-  assert.ok(took.holder.startsWith('p'), `the guest holds it: ${JSON.stringify({ host: took, guest: guestNow })}`);
+    return { holder: it.netHolder || '', state: it.state, away: r.away, lost: r.lost, intents: s.stats.intents, paused: g.paused }; }, item);
+  assert.ok(took.holder.startsWith('p'), `the guest holds it (the host before the take, after it): ${JSON.stringify({ pre, took })}`);
   await setPaused(guest.page, true);
   await wait(host.page, 300);
   await run([host.page], 0.1);
