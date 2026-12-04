@@ -248,8 +248,8 @@ test('guard: the guard\'s phone by finger (Pixel landscape) — grey «Викл�
   const b2 = await G(guest.page, () => { const b = document.querySelector('#touch .act'); return { t: b.textContent, off: b.classList.contains('off') }; });
   assert.deepEqual(b2, { t: 'Схопити', off: false });
   // the host catches with its own guard, which stands where the guest's messages put it (patrol.js manualStep): tap once the
-  // host has it there (as a real guard who walked up to the thief). On GitHub this test failed twice with the host's guard in
-  // place, armed, and no grab tried (missed 0): the press went somewhere else on the guest. What each side saw is in the message
+  // host has it there (as a real guard who walked up to the thief). On GitHub the tap sent «central» while the button said
+  // «Схопити» right before and after it (tests/quarantine.mjs, GitHub only). What each side saw is in the message
   const guardAt = () => host.page.evaluate(() => { const g = window.__game, P = g.patrol, p = g.player.head, s = g.net.state(); return { x: +P.x.toFixed(2), z: +P.z.toFixed(2), missed: P.missed || 0, armed: !!P.manualArmed, thief: [+p.x.toFixed(2), +p.z.toFixed(2)], paused: g.paused, intents: s.stats.intents, alarm: !!g.alert.full }; });
   const guestSide = () => G(guest.page, async () => { const g = window.__game, { guardButton } = await import('./src/systems/humanGuard.js'), r = g.net.state().remotes[0] || {}, b = document.querySelector('#touch .act');
     return { button: guardButton(), shown: b && b.textContent, host: { x: r.x, z: r.z, drawn: r.drawn, lost: r.lost }, me: { x: +g.player.head.x.toFixed(2), z: +g.player.head.z.toFixed(2), yaw: +g.player.yaw.toFixed(2) }, flash: g.flashText, paused: g.paused, sent: window.__sent, under: window.__under }; });

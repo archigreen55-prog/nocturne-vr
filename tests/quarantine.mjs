@@ -38,6 +38,13 @@ export const QUARANTINE = [
       + '23 times in 1 run of 3; here it passes, also with every frame 300 or 500 ms long (4 of 4), and it was quicker there (40 s) '
       + 'than here: not the frames\' speed. If it is the protection itself on some machines, that matters on real phones: to look '
       + 'into with the bus and the level traced, after the open PR #46 (it changes tests/mic.test.mjs) is merged' },
+  { file: 'guard', name: 'guard: the guard\'s phone by finger (Pixel landscape)', since: '2026-12-04', where: 'ci',
+    reason: '«Схопити» by finger failed on GitHub\'s machines in 5 runs of 7 (main\'s own run too); here it passes. What its message '
+      + 'showed there: right before the tap and right after it the guest\'s button said «Схопити» (its picture of the host 0.7 m '
+      + 'in front, drawn, not lost) and the host\'s guard stood at the spot, armed; yet the tap sent «central», so '
+      + 'humanGuard.js nearThief() was false in the one step that took the tap. In that step net.js hides a friend not heard '
+      + 'from for peerLostAfter (3 s), which a page whose frames stall there could hit; not proven. The message now records the '
+      + 'guest\'s picture of the others at the moment it sends (lost, drawn, where, ms since heard): to look into with it' },
   { file: 'mic-noise', name: 'street WAV: talking over the wind is «ГОЛОС»', since: '2026-12-04', where: 'ci',
     reason: 'the test finds where the 14.5 s recording is in its loop from the shout\'s rise in m.db, which the game updates on '
       + 'its frames; with GitHub\'s slow frames that clock was off by more than the windows\' 0.6 s margins (1 run of 2: the '
