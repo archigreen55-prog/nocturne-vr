@@ -120,6 +120,9 @@ test('back window (VR, IWER Quest 3): the camera is not moved or lifted: the pic
     g.player.teleport(4.0, -13.35, 0); await wait(500);
     const y0 = g.player.head.y, z0 = g.player.head.z, fades = [], ys = [], seen = [];
     let fadeIns = 0; const fi = G.comfort.fadeIn.bind(G.comfort); G.comfort.fadeIn = (sec) => { fadeIns++; fi(sec); };
+    // the fade as each frame leaves it too (comfort.update runs once a frame): the 40 ms samples below miss frames when a slow
+    // machine runs them back to back (GitHub: only the first step's 0.33 was seen of 0.33, 0.67, 1)
+    const cu = G.comfort.update.bind(G.comfort); G.comfort.update = (...a) => { fades.push(+G.comfort.fade.toFixed(2)); return cu(...a); };
     bw.startClimb();
     const t0 = performance.now();
     while (performance.now() - t0 < 2500) { fades.push(+G.comfort.fade.toFixed(2)); ys.push(g.player.head.y); seen.push(bw.climbing()); await wait(40); if (!bw.climbing() && performance.now() - t0 > 900) break; }

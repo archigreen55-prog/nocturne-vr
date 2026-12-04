@@ -162,7 +162,11 @@ test('the main card does not jump: re-picked at most once a second', async () =>
   await E(page, () => { window.__t0 = performance.now(); });
   await page.waitForTimeout(300);   // the panel's timer counts frames (10 Hz), so this is wall time: it is still running
   assert.equal(await mainName(), first, 'it did not jump at once');
-  await until(page, () => document.querySelector('#hud .gsus-name').textContent === 'Валера', null, 10000);
+  // the re-pick comes after a second of frame time (10 panel ticks): wait in the game's time, the wall only as a fuse (10 s on the
+  // wall ran out on GitHub, whose frames are slow; the game's step is at most 0.1 s a frame, so its time never runs ahead of the wall)
+  const s1 = await E(page, () => window.__game.simT);
+  await until(page, (s1) => document.querySelector('#hud .gsus-name').textContent === 'Валера' || window.__game.simT - s1 > 4, s1, 120000).catch(() => {});
+  assert.equal(await mainName(), 'Валера', `the nearer one is the main card within 4 s of the game's time (${await E(page, (s1) => (window.__game.simT - s1).toFixed(1), s1)} s passed)`);
   const dt = await E(page, () => (performance.now() - window.__t0) / 1000);
   assert.ok(dt >= 0.8, `it switched no sooner than about a second (${dt.toFixed(2)} s)`);
   assert.deepEqual(errors, []);

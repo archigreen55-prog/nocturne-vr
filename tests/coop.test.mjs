@@ -272,9 +272,13 @@ test('coop (Б9): a guest in VR (IWER Quest 3) — the host closed the game: a l
 // two pages of one browser share its main thread there, and a frame can come seconds late). Returns how long it took
 const setPaused = (page, v) => page.evaluate(async (v) => {
   const { G } = await import('./src/systems/state.js'), t0 = performance.now(); G.paused = v;
+  let frames = 0;
   while (window.__game.net.state().away !== v) {
-    if (performance.now() - t0 > 30000) throw new Error(`the guest did not take ${v ? 'the pause' : 'the end of the pause'} in 30 s: ${JSON.stringify({ hidden: document.hidden, paused: G.paused, net: window.__game.net.state().away })}`);
-    await Promise.race([new Promise((r) => requestAnimationFrame(r)), new Promise((r) => setTimeout(r, 100))]);
+    if (performance.now() - t0 > 30000) {
+      const s = window.__game.net.state();
+      throw new Error(`the guest did not take ${v ? 'the pause' : 'the end of the pause'} in 30 s: ${JSON.stringify({ hidden: document.hidden, paused: G.paused, frames, role: s.role, welcomed: s.welcomed, hostLost: s.hostLost, status: s.status, away: s.away, rejoining: s.rejoining, card: s.card, stats: s.stats, transport: s.transport })}`);
+    }
+    await Promise.race([new Promise((r) => requestAnimationFrame(() => r(frames++))), new Promise((r) => setTimeout(r, 100))]);
   }
   return Math.round(performance.now() - t0);
 }, v);
