@@ -158,7 +158,7 @@ export const phone = {
       difficultyNext: () => setDifficulty(DIFFS[(DIFFS.indexOf(G.difficulty) + 1) % DIFFS.length]),
       tutorial: () => { restartTutorial(); pauseResume(); },
       toProgress: () => { G.paused = false; menu.close(); unlockAudio(); pause2D(); setTimeout(() => { goPage('more'); openProgress(); }, 0); },
-      privacy: () => window.open('privacy.html', '_blank', 'noopener'),
+      privacy: () => window.open(S.privacy.href, '_blank', 'noopener'),
       bright: (d) => brightnessStep(d), brightLabel: brightnessLabel, outdoor: () => toggleOutdoor(), outdoorLabel,
     }) : null;
     G.summary = touch ? new Summary($('summary'), {

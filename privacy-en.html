@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HUSH JOB: privacy policy</title>
+<link rel="icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#0d1322">
+<style>
+  /* W17 «Стиль» S4: the game's palette and headings' font (src/style/menu.css); readable without the font, no JS */
+  @font-face { font-family: 'Unbounded'; font-weight: 800; font-display: swap; src: url(fonts/unbounded-cyrillic-800.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: 'Unbounded'; font-weight: 800; font-display: swap; src: url(fonts/unbounded-latin-800.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
+  :root { --night: #0d1322; --dusk: #18223a; --line: #2b3858; --lamp: #ffb347; --whisper: #7fd0ff; --paper: #efe6d4; --ink2: #05070d; --muted: #9aa7bf;
+    --head: 'Unbounded', system-ui, sans-serif; --bg: var(--night); --ink: var(--paper); --accent: var(--whisper); }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); }
+  header { padding: 18px 0 6px; }
+  .logo { font: 800 30px/1 var(--head); letter-spacing: .02em; white-space: nowrap; text-decoration: none; }
+  .logo .hush { color: var(--paper); text-shadow: 3px 3px 0 var(--ink2); }
+  .logo .job { color: var(--lamp); text-shadow: 3px 3px 0 var(--ink2); }
+  h1 { font: 800 22px/1.25 var(--head); margin: 14px 0 6px; }
+  h2 { font: 800 16px/1.3 var(--head); color: var(--lamp); margin: 26px 0 6px; }
+  p, li { margin: 6px 0; }
+  .muted { color: var(--muted); font-size: 14px; }
+  a { color: var(--accent); }
+  code { color: var(--paper); background: var(--dusk); border-radius: 4px; padding: 0 4px; }
+  .short { padding: 12px 16px; border: 3px solid var(--ink2); border-radius: 12px; background: var(--paper); color: #1d2233; box-shadow: 5px 5px 0 var(--ink2); margin: 14px 0 6px; }
+  .short b { font-family: var(--head); font-weight: 800; }
+</style>
+</head>
+<body>
+<main>
+<header><a class="logo" href="./" aria-label="To the game"><span class="hush">HUSH</span> <span class="job">JOB</span></a></header>
+<h1>Privacy policy of <span data-game-name>HUSH JOB</span></h1>
+<p class="muted">In effect since 8 October 2026. Covers the game on this site: in a browser, on a phone (including from the Home Screen icon), on a computer and in a VR headset. <a href="privacy.html" hreflang="uk" lang="uk">Українською</a> (the Ukrainian text is the original).</p>
+
+<div class="short">
+<p><b>In short.</b> The game collects nothing about you. Outside a room with friends it sends nothing; in a room, your friends get only game data (your name, where you are in the house, the microphone level as one word), not sound. Microphone sound is processed only on your device. The recording of your shout exists only in the game’s memory. Settings and stars are kept in the browser’s storage on your device. No analytics, no ads, no accounts and no cookies.</p>
+</div>
+
+<h2>Microphone</h2>
+<ul>
+  <li>The microphone is needed for the main mechanic: the game listens to whether you talk or shout, and the guard in the game “hears” you. The browser asks for permission; without it the game still works (“Play without a microphone”).</li>
+  <li>Sound is processed <b>only on your device</b>, in the browser: the game only measures loudness (decibels). Sound is <b>not sent anywhere</b> (not to our site, not to anyone else) and is not stored.</li>
+  <li>The microphone calibration (a few loudness numbers: silence, whisper, voice, shout) is stored on the device, so you don’t have to redo it every time.</li>
+  <li id="whisperer">The Whisperer doesn’t play back your voice: the game only mimics its loudness with a synthetic whisper. Nothing is recorded.</li>
+</ul>
+
+<h2>The shout recording</h2>
+<ul>
+  <li>To play back your loudest shout at the end of a round, the game keeps the last few seconds of microphone sound <b>in the device’s memory</b>.</li>
+  <li>This recording is <b>not written to disk and not kept in storage</b>, is not sent anywhere, and is gone with the next round or when you close the page.</li>
+</ul>
+
+<h2>What is stored on the device</h2>
+<ul>
+  <li>In the browser’s storage (<code>localStorage</code>) on your device: settings (look, breath, indicators, vibration, quality, language; in VR, height and vignette), the microphone calibration, the chosen contract and difficulty, stars and records (and the guard’s score: how many rounds played as the guard, how many won, how many caught), whether the tutorial is done.</li>
+  <li>This does not leave the device. You can erase it in the browser’s settings: the site data of <code>archigreen55-prog.github.io</code>.</li>
+  <li>Safari on iPhone erases a site’s data by itself if it isn’t opened for 7 days (except the game from the Home Screen icon).</li>
+  <li><b>“Progress: code”</b> turns this data into a line of text so that you can carry it to another device yourself. The code isn’t stored anywhere until you paste it somewhere.</li>
+  <li>A copy of the game’s files is kept in the browser’s cache so the game opens without internet (a service worker). It holds only the game’s files, none of your data.</li>
+</ul>
+
+<h2>Playing with friends (rooms)</h2>
+<ul>
+  <li>Only if you create a room yourself or join one by a code, QR or link. Without a room the game sends nothing.</li>
+  <li>Browsers find each other through public intermediary servers (Nostr relays and, if that fails, WebTorrent trackers; the Trystero library). Only the technical “handshake” of the connection for the room code goes through them. After it the browsers talk directly (WebRTC, encrypted).</li>
+  <li>The members of your room get: the name you entered, the chosen thief, the device type, where you are in the house and what you do in the game, and the microphone level as one word (silence, whisper, voice, shout), <b>not sound</b>. There is no voice chat yet.</li>
+  <li>For a direct connection the browsers exchange network addresses (IP), as in any video call: the room’s members and the intermediary servers may see them. Play in rooms only with people you know.</li>
+  <li>If a direct connection between your networks is impossible (often mobile internet ↔ mobile internet), the game goes through Cloudflare’s TURN relay server. To use it, the game gets a temporary 4-hour permission from our small program on Cloudflare (a Worker). Cloudflare sees only the connection’s technical traffic (IP addresses and the amount of data); it doesn’t look into the game’s content: it is encrypted. We don’t store this traffic.</li>
+  <li>We have no database (only the Worker that issues TURN permissions, and it records nothing), so nothing is stored on our side. Your name and thief stay in your device’s storage so you don’t have to enter them every time.</li>
+</ul>
+
+<h2>The report</h2>
+<p>The “Copy report” button only copies to the clipboard a text about the device, the game’s version, the frame rate, the microphone (loudness levels, not sound) and errors. The game doesn’t send it: if you want to help with a bug, you paste it yourself.</p>
+
+<h2>What there isn’t</h2>
+<ul>
+  <li>Analytics and visit counters.</li>
+  <li>Ads.</li>
+  <li>Accounts, email, phone numbers.</li>
+  <li>Cookies.</li>
+  <li>Passing any data to third parties.</li>
+</ul>
+
+<h2>Hosting</h2>
+<p>The site is hosted on GitHub Pages. Like any hosting, GitHub may keep technical logs of requests to the site (for example, the IP address and the time of a request); the game has no access to them. How GitHub does it: <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">its privacy statement</a>.</p>
+
+<h2>Changes</h2>
+<p>If the game starts sending anything new (voice chat in a room, online records, a server for difficult networks), this page will change before that, and it will be a separate option.</p>
+
+<h2>Contact</h2>
+<p>Questions and reports: through the <a href="https://github.com/archigreen55-prog/nocturne-vr/issues" rel="noopener">Issues of the game’s repository on GitHub</a>.</p>
+
+<p class="muted"><a href="./">← To the game</a></p>
+</main>
+</body>
+</html>
