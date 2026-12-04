@@ -307,7 +307,17 @@ export async function runAll() {
   if (errors.length) { console.log(errors.join('\n')); server.close(); return 1; }
   const repeat = Math.max(1, +process.env.REPEAT || 1), limit = +process.env.TEST_TIMEOUT || 600;
   const results = [], tAll = Date.now();
+  // a promise a test leaves behind that fails later (a timer calling a closed context) would end the whole run, and every
+  // later test with it (slice 3 on GitHub, 2026-12-04): it counts as a failure of the test that ran, and the run goes on
+  // (it fires when it fires: in this test or in the next one, so both are named; the stack says where it was made)
+  let current = null, before = null;
+  process.on('unhandledRejection', (e) => {
+    const name = current ? current.name : '(no test)', was = before ? ` or by «${before.name.slice(0, 80)}» before it` : '';
+    console.log(`✗ an unhandled rejection while «${name.slice(0, 100)}» ran: a promise left behind by it${was}\n  ${failText(e)}`);
+    results.push({ name: `unhandled rejection: ${name}`, file: current ? current.file : '', ok: false, secs: 0, quarantined: !!current && isQuarantined(current), error: String((e && e.message) || e).slice(0, 400) });
+  });
   for (const t of chosen) {
+    before = current; current = t;
     for (let k = 0; k < repeat; k++) {
       const t0 = Date.now(), tag = isQuarantined(t) ? ' [quarantined]' : '';
       const b = browser = await launch({ micWav: t.wav || micWav });
