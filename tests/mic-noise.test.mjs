@@ -332,11 +332,13 @@ test('music next to the microphone (the cheat): the boundaries rise at most +8 d
   const r = await page.evaluate(async () => {
     const g = window.__game;
     g.newRound(); g.playing = true; g.player.teleport(0, 2, 0);
-    const t0 = performance.now();
-    while (!g.micLoudRound && performance.now() - t0 < 30000) await new Promise((res) => setTimeout(res, 100));
-    return { loud: g.micLoudRound, off: g.micOffRound };
+    // CFG.mic.loudSecs (10 s) of the GAME's time with the music: up to 30 s of it, 150 s on the wall's clock at most. It was 30 s
+    // on the wall: on GitHub's machines (slow frames, a frame's step is at most 0.1 s) that was less than 10 s of the game's
+    const t0 = performance.now(), s0 = g.simT;
+    while (!g.micLoudRound && g.simT - s0 < 30 && performance.now() - t0 < 150000) await new Promise((res) => setTimeout(res, 100));
+    return { loud: g.micLoudRound, off: g.micOffRound, game: +(g.simT - s0).toFixed(1), wall: +((performance.now() - t0) / 1000).toFixed(1) };
   });
-  assert.deepEqual(r, { loud: true, off: true }, `the round goes without the microphone ${J}`);
+  assert.deepEqual({ loud: r.loud, off: r.off }, { loud: true, off: true }, `the round goes without the microphone (after ${r.game} s of the game's time, ${r.wall} s on the wall) ${J}`);
   assert.deepEqual(errors, []);
   await ctx.close();
 }, { wav: musicWav });
