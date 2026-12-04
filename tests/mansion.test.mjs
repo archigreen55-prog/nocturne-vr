@@ -593,7 +593,7 @@ test('mansion (M5): the map has its own contracts 8–14 (9 and 11 locked, grey)
   });
   assert.match(rules.goal10, /4 речі з 2-го поверху/);
   assert.match(rules.goal12, /підміни/);
-  assert.match(rules.goal9, /недоступно/);
+  assert.match(rules.goal9, /^незабаром$/, 'a locked contract\'s goal is its own «незабаром» (texts stage В, 3420e2f: not «недоступно — …»)');
   assert.deepEqual([rules.p10.done, rules.p10b.done], [false, true], `contract 10 counts upstairs items: ${rules.p10.text} → ${rules.p10b.text}`);
   assert.equal(rules.e10.goal, true, `contract 10 met: ${JSON.stringify(rules.e10)}`);
   assert.equal(rules.e9.goal, false, 'a locked contract never passes');
