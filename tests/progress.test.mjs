@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { newContext, ROOT } from './harness.mjs';
-import { browser, base, preview, open, test, LAND, playPhone, fingerPressEl } from './runner.mjs';
+import { browser, base, preview, open, reloadGame, test, LAND, playPhone, fingerPressEl } from './runner.mjs';
 
 const PROGRESS = {
   'nocturne.stars': JSON.stringify({ first: { easy: 2, medium: 1 }, clock: { hard: 3 } }),
@@ -19,13 +19,15 @@ const stored = (page, prefix = 'nocturne.') => page.evaluate((p) => {
   const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(p) && (p !== 'nocturne.' || !k.startsWith('nocturne.preview.'))) o[k] = localStorage.getItem(k); }
   return o;
 }, prefix);
-const reopen = async (page) => { await page.waitForFunction(() => window.__game, null, { timeout: 30000, polling: 200 }); };
+// after a navigation the game is up again; 90 s and the document only, as open() and reloadGame() (tests/runner.mjs): a second
+// page's full «load» took more than 30 s on GitHub's machines (the reload and goto here timed out there)
+const reopen = async (page) => { await page.waitForFunction(() => window.__game, null, { timeout: 90000, polling: 200 }); };
 
 test('progress code: export (copied by finger) -> wiped storage -> import -> stars, settings and calibration are back; device-only values stay out', async () => {
   const ctx = await newContext(browser, { ...LAND, permissions: ['clipboard-read', 'clipboard-write'] });
   const { page, errors } = await open(ctx, base);
   await page.evaluate((all) => { for (const [k, v] of Object.entries(all)) localStorage.setItem(k, v); }, { ...PROGRESS, ...DEVICE_ONLY });
-  await page.reload(); await reopen(page);
+  await reloadGame(page);
   const cdp = await ctx.newCDPSession(page);
   await fingerPressEl(page, cdp, '#progbtn');
   assert.equal(await page.isVisible('#progress'), true);
@@ -37,7 +39,7 @@ test('progress code: export (copied by finger) -> wiped storage -> import -> sta
   const before = await stored(page);
   // another device: nothing saved
   await page.evaluate(() => localStorage.clear());
-  await page.reload(); await reopen(page);
+  await reloadGame(page);
   const wiped = await stored(page);   // (the game itself saves its default settings when it starts)
   for (const k of ['nocturne.stars', 'nocturne.mic', 'nocturne.difficulty', 'nocturne.tutorial']) assert.equal(k in wiped, false, `${k} wiped`);
   await fingerPressEl(page, cdp, '#progbtn');
@@ -64,7 +66,7 @@ test('progress code: a cut or foreign code is refused and changes nothing; previ
   const ctx = await newContext(browser, { permissions: ['clipboard-read', 'clipboard-write'] });
   const { page } = await open(ctx, base);
   await page.evaluate((all) => { for (const [k, v] of Object.entries(all)) localStorage.setItem(k, v); }, PROGRESS);
-  await page.reload(); await reopen(page);
+  await reloadGame(page);
   await page.click('#progbtn'); await page.click('#progexport');
   const code = await page.inputValue('#progcode');
   const keep = await stored(page);
@@ -76,8 +78,7 @@ test('progress code: a cut or foreign code is refused and changes nothing; previ
     assert.deepEqual(await stored(page), keep, 'nothing changed');
   }
   // a code from the main site, imported on a preview: the preview's own keys; the main site untouched
-  const pv = await ctx.newPage();
-  await pv.goto(preview); await reopen(pv);
+  const { page: pv } = await open(ctx, preview);
   await pv.click('#progbtn'); await pv.click('#progimport');
   await pv.fill('#progcode', code);
   await pv.click('#progapply');
