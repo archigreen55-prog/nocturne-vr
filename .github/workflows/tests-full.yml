@@ -6,6 +6,8 @@
 name: Tests (full)
 
 on:
+  push:
+    branches: ['claude/nocturne-test-reliability-e81sxt']   # TEMPORARY: measures this branch on GitHub's machines; removed before review
   workflow_dispatch:
     inputs:
       shards:
@@ -39,7 +41,7 @@ jobs:
       - id: s
         run: echo "shards=[$(seq -s, 1 "$N")]" >> "$GITHUB_OUTPUT"
         env:
-          N: ${{ inputs.shards }}
+          N: ${{ inputs.shards || '6' }}
 
   full:
     needs: plan
@@ -60,13 +62,13 @@ jobs:
       - run: npm ci
       - name: Chromium (the build of the pinned Playwright)
         run: npx playwright install --with-deps --only-shell chromium
-      - name: Tests, slice ${{ matrix.shard }} of ${{ inputs.shards }}
+      - name: Tests, slice ${{ matrix.shard }} of ${{ inputs.shards || '6' }}
         run: npm test 2>&1 | tee full-${{ matrix.shard }}.log; exit ${PIPESTATUS[0]}
         env:
-          SHARD: ${{ matrix.shard }}/${{ inputs.shards }}
-          QUARANTINED: ${{ inputs.quarantined }}
+          SHARD: ${{ matrix.shard }}/${{ inputs.shards || '6' }}
+          QUARANTINED: ${{ inputs.quarantined || 'run' }}
           ONLY: ${{ inputs.only }}
-          REPEAT: ${{ inputs.repeat }}
+          REPEAT: ${{ inputs.repeat || '1' }}
           TIMINGS: full-timings-${{ matrix.shard }}.json
       - uses: actions/upload-artifact@v4
         if: always()
