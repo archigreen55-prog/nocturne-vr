@@ -22,6 +22,17 @@ const stored = (page, prefix = 'nocturne.') => page.evaluate((p) => {
 // after a navigation the game is up again; 90 s and the document only, as open() and reloadGame() (tests/runner.mjs): a second
 // page's full «load» took more than 30 s on GitHub's machines (the reload and goto here timed out there)
 const reopen = async (page) => { await page.waitForFunction(() => window.__game, null, { timeout: 90000, polling: 200 }); };
+// «Застосувати» reloads the page itself (400 ms later, progressCode.js), and the new page sets its address (menu.js history):
+// waitForNavigation latched onto a navigation whose «domcontentloaded» it never saw (GitHub, twice). Instead: mark the old
+// document, press, and wait for a new one with the game up
+async function pressAndReload(page, press) {
+  await page.evaluate(() => { window.__oldDoc = true; });
+  await press();
+  for (const t0 = Date.now(); Date.now() - t0 < 90000; await page.waitForTimeout(200)) {
+    try { if (await page.evaluate(() => !window.__oldDoc && !!window.__game)) return; } catch { /* the old document went away mid-call */ }
+  }
+  throw new Error('no new page with the game within 90 s of «Застосувати»');
+}
 
 test('progress code: export (copied by finger) -> wiped storage -> import -> stars, settings and calibration are back; device-only values stay out', async () => {
   const ctx = await newContext(browser, { ...LAND, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -48,10 +59,7 @@ test('progress code: export (copied by finger) -> wiped storage -> import -> sta
   await fingerPressEl(page, cdp, '#progapply');
   assert.match(await page.textContent('#prognote'), /Код правильний/);
   assert.equal(await page.textContent('#progapply'), 'Замінити прогрес на цьому пристрої');
-  // the page reloads itself: its document is enough (reopen() then waits for the game). Not its «load»: on GitHub's machines that
-  // came after more than 30 s once (the reload had happened, «domcontentloaded» and «networkidle» had fired)
-  await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), fingerPressEl(page, cdp, '#progapply')]);
-  await reopen(page);
+  await pressAndReload(page, () => fingerPressEl(page, cdp, '#progapply'));   // the page reloads itself
   const after = await stored(page);
   for (const k of Object.keys(PROGRESS)) assert.equal(after[k], before[k], k);
   for (const k of Object.keys(DEVICE_ONLY)) assert.equal(k in after, false, `${k} is not carried over`);
@@ -82,8 +90,7 @@ test('progress code: a cut or foreign code is refused and changes nothing; previ
   await pv.click('#progbtn'); await pv.click('#progimport');
   await pv.fill('#progcode', code);
   await pv.click('#progapply');
-  await Promise.all([pv.waitForNavigation({ waitUntil: 'domcontentloaded' }), pv.click('#progapply')]);   // as above
-  await reopen(pv);
+  await pressAndReload(pv, () => pv.click('#progapply'));   // as above
   const prev = await stored(pv, 'nocturne.preview.');
   assert.equal(prev['nocturne.preview.stars'], PROGRESS['nocturne.stars']);
   assert.deepEqual(await stored(page), keep, 'the main site is untouched');
