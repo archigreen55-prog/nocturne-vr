@@ -5,3 +5,5 @@ node_modules/
 # design docs and reports stay local: the repository is public
 docs/
 _site/
+# rendered promo footage (tools/capture-trailer.mjs): never committed
+dist/

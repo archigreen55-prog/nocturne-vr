@@ -225,3 +225,22 @@ and a short round, and a VR regression in the WebXR emulator (IWER, Quest 3).
 `LIST=1 npm test` — the names. `node tools/snapshot.mjs` records texts, config, a deterministic
 simulation trace, DOM and screenshots, to prove a refactor changed nothing. Real Safari and real
 phones are tested by hand.
+
+## Promo footage (trailer mode, dev only)
+
+Short shots of the real game for promo videos: `?trailer=<shot>` stages a moment through the game's own
+systems (a fixed seed, a saved game kept in memory only: the visitor's own progress is never read or
+written) and plays it in the browser, e.g. `?trailer=caught`. The shots and what each shows:
+`src/debug/trailerShots.js`, or `node tools/capture-trailer.mjs --list`.
+
+    node tools/capture-trailer.mjs                     # every shot, 1080x1920 and 1920x1080, 30 fps, MP4 with the game's sound
+    node tools/capture-trailer.mjs --shots caught --sizes v --scream my-scream.wav
+
+It steps the game's clock frame by frame (software WebGL: about a second a frame) and needs ffmpeg; the
+clips go to `dist/trailer/` (never committed). On GitHub: Actions → «Render trailer shots» → Run workflow,
+then the run's artifact «trailer-shots» (kept 14 days).
+
+It prints a line a frame. Run **one capture at a time per machine**: each needs about 3–4.5 GB of memory
+(Chromium drawing 1080x1920 in software); several at once on a small machine run out of memory and a page
+stops answering. Put several shots in one run (`--shots a,b,c`) instead. A step that gives no answer in
+`--stall` seconds (default 120) stops the run with exit code 3, naming the shot, frame and step.
