@@ -25,9 +25,35 @@ body.trailer #crosshair, body.trailer #hint, body.trailer #debug, body.trailer #
 body.trailer-off #hud, body.trailer-off #edgeflash { display: none !important; }
 body.trailer { cursor: none; }
 body.trailer #hud { --sl: 14px; --sr: 14px; --st: 12px; --sb: 14px; }
+body.trailer #hud .hud-tr { right: var(--sr); }
+/* A vertical frame (1080x1920, 540 CSS px wide at 2x) is watched on a phone held upright: the HUD, made for a phone held
+   sideways, is scaled up 1.8x here (and only here): its smallest text (the guard's name, 12.5 px here) is 45 px in the video, the clock 108 px */
+body.trailer-tall #hud { zoom: 1.8; }
+/* 300 CSS px wide once scaled: the guard top left, the clock (and its alarm / goal lines) top right, so the two never
+   run into each other; the microphone, when it shows, lower right above the message line */
+body.trailer-tall #hud .hud-tl { max-width: 150px; }
+body.trailer-tall #hud .gsus .gsus-name { font-size: 12.5px; }
+body.trailer-tall #hud .hud-tc { left: auto; right: var(--sr); transform: none; text-align: right; max-width: 140px; }
+body.trailer-tall #hud .hud-tr { top: auto; bottom: calc(var(--sb) + 96px); width: 128px; }
+body.trailer-tall #hud .hud-msg { max-width: 270px; }
+/* shot.hide: 'clock' — the clock, the alarm and the goal under it (top centre) are not shown */
+body.trailer-noclock #hud .hud-tc { display: none; }
+/* shot.focus: 'mic' — the microphone block is the subject: the game's own bar, label and hint, moved to the lower third
+   and drawn big (a scale of the element, not a crop of the picture) */
+body.trailer-micfocus #hud .hud-tr { left: 50%; right: auto; top: auto; bottom: 24%; width: 420px; transform: translateX(-50%); text-align: center; }
+body.trailer-tall.trailer-micfocus #hud .hud-tr { width: 262px; }
+body.trailer-micfocus #hud .miclabel { font-size: 30px; }
+body.trailer-micfocus #hud .bar { height: 26px; border-radius: 7px; }
+body.trailer-micfocus #hud .bar .fill { top: 5px; bottom: 5px; }
+body.trailer-micfocus #hud .bar .tick { width: 3px; margin-left: -1.5px; }
+body.trailer-micfocus #hud .micdb { font-size: 17px; }
 `;
-function setHud(mode) {
-  document.body.classList.toggle('trailer-off', mode === 'off');
+function setHud(mode, shot) {
+  const B = document.body.classList;
+  B.toggle('trailer-tall', innerHeight > innerWidth);
+  B.toggle('trailer-noclock', (shot.hide || []).includes('clock'));
+  B.toggle('trailer-micfocus', shot.focus === 'mic');
+  B.toggle('trailer-off', mode === 'off');
   if (G.wrist && G.wrist.mesh) G.wrist.mesh.visible = false;
   if (!G.hud) G.hud = new Hud($('hud'));
   G.hud.setMinimal(mode !== 'full');
@@ -92,10 +118,25 @@ function api(shot) {
 
 // the shot's camera: its own camera, swapped in at the game's draw (after the frame's logic moved everything). The
 // game's camera stays in the player's rig: the player's body, hearing and hands stay where the player is.
+// The result board that floats in front of the player belongs to the end of a round: in a shot it may show only once
+// this shot's own round has ended (the round seen playing, then 'result'). One left over from before the shot's first
+// frame is not drawn (T.facts.staleBoard counts such frames; the report shows it).
+function trackRound(T) {   // every frame (and at each draw): has this shot's round been seen playing, then ended?
+  const ph = G.round && G.round.phase;
+  if (ph !== 'result') T.sawPlay = true; else if (T.sawPlay) T.resultSeen = true;
+}
 function hookCamera(T) {
   const r = G.renderer, draw = r.render.bind(r);
   const cam = new G.camera.constructor(G.camera.fov, G.camera.aspect, G.camera.near, G.camera.far);
-  r.render = (scene, camera) => {
+  const guarded = (scene, camera) => {
+    const b = G.board;
+    trackRound(T);
+    if (!b || !b.floating || !b.mesh.visible || T.resultSeen) return frame(scene, camera);
+    b.mesh.visible = false;
+    T.facts.staleBoard = (T.facts.staleBoard || 0) + 1;
+    try { return frame(scene, camera); } finally { b.mesh.visible = true; }
+  };
+  const frame = (scene, camera) => {
     if (T.cam && camera === G.camera) {
       const P = T.cam.pos, L = T.cam.look, fov = T.cam.fov || G.camera.fov;
       if (cam.fov !== fov || cam.aspect !== G.camera.aspect) { cam.fov = fov; cam.aspect = G.camera.aspect; cam.updateProjectionMatrix(); }
@@ -107,6 +148,7 @@ function hookCamera(T) {
     }
     return draw(scene, camera);
   };
+  r.render = guarded;
 }
 
 export function startTrailer(name) {
@@ -138,7 +180,7 @@ export function startTrailer(name) {
   let staged = false, t = 0;
   W.prepare = async () => {
     await shot.setup(T);
-    setHud(hud);
+    setHud(hud, shot);
     G.flashT = 0;   // the round's opening message («Ще раз…») belongs to the moment before the shot
     // 1.5 s of the clock with no frame: the sounds the setup's game time scheduled all at one moment ring out
     // before the shot's first frame (its sound starts clean); the page's timers of the setup run
@@ -151,8 +193,10 @@ export function startTrailer(name) {
     if (!staged) throw new Error('prepare() first');
     t = i / TRAILER_FPS;
     if (T.mic) G.mic.state = 'on';   // no device behind it: nothing may switch it off in the middle of a shot
+    trackRound(T);
     if (shot.update) shot.update(T, t, 1 / TRAILER_FPS);
     window.__trailerClock.step(1);
+    trackRound(T);
     return window.__trailerAudioAdvance ? window.__trailerAudioAdvance() : null;   // the sound, rendered up to here (a promise)
   };
   W.finish = () => ({ ...T.facts, t: +t.toFixed(2) });
@@ -168,6 +212,7 @@ export function startTrailer(name) {
       t = G.simT - t0;
       if (t > shot.secs + 1.5) { location.reload(); return; }
       if (T.mic) G.mic.state = 'on';
+      trackRound(T);
       if (shot.update) shot.update(T, Math.min(t, shot.secs), 1 / 60);
       requestAnimationFrame(tick);
     };

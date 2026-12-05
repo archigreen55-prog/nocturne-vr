@@ -239,3 +239,8 @@ written) and plays it in the browser, e.g. `?trailer=caught`. The shots and what
 It steps the game's clock frame by frame (software WebGL: about a second a frame) and needs ffmpeg; the
 clips go to `dist/trailer/` (never committed). On GitHub: Actions → «Render trailer shots» → Run workflow,
 then the run's artifact «trailer-shots» (kept 14 days).
+
+It prints a line a frame. Run **one capture at a time per machine**: each needs about 3–4.5 GB of memory
+(Chromium drawing 1080x1920 in software); several at once on a small machine run out of memory and a page
+stops answering. Put several shots in one run (`--shots a,b,c`) instead. A step that gives no answer in
+`--stall` seconds (default 120) stops the run with exit code 3, naming the shot, frame and step.

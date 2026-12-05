@@ -4,6 +4,7 @@
 // middle of a round (the player and a guard placed where the moment begins); from there the game plays it.
 //
 // A shot: { name (stable: scripts refer to it), secs, map ('dacha' | 'mansion'), hud ('clean' | 'off' | 'full'),
+//   hide (['clock']: not shown), focus ('mic': the microphone block big, in the lower third),
 //   what (one line for the list), setup(T) (stage it; may run game time), update(T, t, dt) (before each frame: t = the shot's second) }
 // T: src/debug/trailer.js api() — T.play({ level, difficulty }), T.at(x, z, yaw, pitch), T.keys(...), T.press(code),
 // T.db (the microphone's level, dB), T.guardAt(x, z, heading), T.cam ({ pos, look, fov } or null), T.tall (a vertical
@@ -43,9 +44,14 @@ const silence = -62, whisper = -46, voice = -30, shout = -14;   // the trailer p
 // are and turns to the board, the lens so it fills the frame (in a vertical frame the player's own view cuts its sides)
 function boardCam(T) {
   const { G } = T, b = G.board;
-  if (G.round.phase !== 'result' || !b.floating || !b.mesh.visible) { T.cam = null; return; }
+  // only this shot's own result (src/debug/trailer.js: a board left from before the shot is not drawn)
+  if (G.round.phase !== 'result' || !T.resultSeen || !b.floating || !b.mesh.visible) { T.cam = null; return; }
   const c = G.camera.getWorldPosition(G.camera.position.clone()), m = b.mesh.getWorldPosition(G.camera.position.clone());
-  T.cam = { pos: [c.x, c.y, c.z], look: [m.x, m.y, m.z], fov: T.tall ? 86 : 44 };
+  // the lens that fits the board: 96% of the frame's width (a vertical frame), or 76% of its height if that comes first
+  // (a horizontal one: the HUD's top row and the message line stay clear of it)
+  const p = b.mesh.geometry.parameters, d = c.distanceTo(m), aspect = innerWidth / innerHeight;
+  const tanW = (p.width / 2 / 0.96) / d / aspect, tanH = (p.height / 2 / 0.76) / d;
+  T.cam = { pos: [c.x, c.y, c.z], look: [m.x, m.y, m.z], fov: 2 * Math.atan(Math.max(tanW, tanH)) * 180 / Math.PI };
 }
 
 // --scream (tools/capture-trailer.mjs): the recording, as the samples the scream recorder would hold (mono, at most the
@@ -101,7 +107,7 @@ export const SHOTS = [
   },
   // ---------------------------------------------------------------------------------------------------------------
   {
-    name: 'guard-wakes', secs: 7.6, map: 'dacha', hud: 'clean',
+    name: 'guard-wakes', secs: 7.6, map: 'dacha', hud: 'clean', hide: ['clock'],
     what: 'level 0: Petrovych dozes in his armchair — the player talks out loud next to him — "?" — he gets up, comes to look — "!" — caught',
     setupSecs: 25,
     setup(T) {
@@ -127,7 +133,7 @@ export const SHOTS = [
   },
   // ---------------------------------------------------------------------------------------------------------------
   {
-    name: 'mic-bar', secs: 7, map: 'dacha', hud: 'full',
+    name: 'mic-bar', secs: 7, map: 'dacha', hud: 'clean', focus: 'mic',
     what: 'the microphone bar: silence, whisper, voice, shout — and Petrovych, in the library two rooms away, hears the shout and comes to look (his flashlight in the doorway)',
     setup(T) {
       T.play({ level: 'first' });
@@ -144,7 +150,7 @@ export const SHOTS = [
   },
   // ---------------------------------------------------------------------------------------------------------------
   {
-    name: 'guard-chase', secs: 6, map: 'dacha', hud: 'clean',
+    name: 'guard-chase', secs: 6, map: 'dacha', hud: 'clean', hide: ['clock'],
     what: 'Petrovych spots the player in the corridor\'s night light: "!" — and runs at the camera',
     setup(T) {
       T.play({ level: 'first' });
@@ -160,7 +166,7 @@ export const SHOTS = [
   },
   // ---------------------------------------------------------------------------------------------------------------
   {
-    name: 'caught', secs: 8, map: 'dacha', hud: 'clean',
+    name: 'caught', secs: 8, map: 'dacha', hud: 'clean', hide: ['clock'],
     what: 'a shout, Petrovych runs in, CAUGHT, the result board with the scream line (the replay plays with --scream <a real recording>)',
     async setup(T) {
       T.voice = await recordedVoice();

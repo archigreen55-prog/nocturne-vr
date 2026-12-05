@@ -16,11 +16,23 @@
 //   node tools/capture-trailer.mjs --scream voice.wav    the caught shot's scream replay plays this recording (a real
 //                                                        voice: the capture has no microphone; without it the board says
 //                                                        the shout was not recorded — which is true)
+//   node tools/capture-trailer.mjs --stall 120           a step (page load, a frame, a screenshot, ffmpeg, the sound)
+//                                                        that gives no answer in 120 s stops the whole run, loudly:
+//                                                        which shot, which frame, which step; exit code 3
+// Progress: one line a frame (shot, size, frame n/N, s a frame, time left), so a run that stops is seen to stop.
+// Parallel runs on one machine: NOT supported. Each run has its own server, browser and files, but one run's Chromium
+// (software WebGL at 1080x1920) needs about 3-4.5 GB of memory at its peak and all the CPU it can get. Three at once
+// on a small machine run out of memory: the system kills a browser process and that page stops answering (0% CPU,
+// no output: the hang seen on a 2-CPU machine; reproduced here, 3 runs on 2 CPUs: one renderer killed, one page silent).
+// So: one run at a time per machine; several shots go in one run (--shots a,b,c, one after the other), or on several
+// machines (the workflow: one machine per shot). A run that stops answering now fails after --stall seconds (exit
+// code 3, naming the shot, frame and step); a page that crashes fails at once.
 // Writes dist/trailer/<shot>-<1080x1920|1920x1080>.mp4 and dist/trailer/report.json (--report <name>: another name;
 // render time per clip, page errors). Needs ffmpeg on the PATH. Chromium: Playwright's own, or CHROMIUM_PATH (as the tests).
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
+import { totalmem, freemem, cpus } from 'node:os';
 import { startServer, launch, ROOT } from '../tests/harness.mjs';
 
 const args = process.argv.slice(2);
@@ -38,6 +50,7 @@ const hud = opt('--hud', '');
 const preview = +opt('--preview', 0) || 0;
 const audioOn = !flag('--no-audio') && !preview;
 const screamFile = opt('--scream', '');
+const STALL = Math.max(5, +opt('--stall', 120) || 120) * 1000;
 const scream = screamFile ? (await import('node:fs')).readFileSync(resolve(screamFile)).toString('base64') : null;
 
 const ffmpeg = (argv, input) => new Promise((ok, fail) => {
@@ -56,15 +69,32 @@ const wav = (pcm, rate, channels) => {
   return Buffer.concat([h, pcm]);
 };
 
+// every step that waits on the browser or ffmpeg goes through here: no answer in --stall seconds = the run stops
+let stage = '';   // where the run is (for the stall message)
+class Stall extends Error {}
+let crashed = null;   // the page's renderer died (killed for lack of memory, typically): every step fails at once
+const step = (what, p, times = 1) => {   // times: a step that is long by nature (staging a shot, the whole sound) gets more
+  stage = what;
+  let t;
+  const ms = STALL * times;
+  return Promise.race([p, ...(crashed ? [crashed] : []), new Promise((_, no) => { t = setTimeout(() => no(new Stall(`stalled: no answer in ${ms / 1000} s from ${what}`)), ms); })])
+    .finally(() => clearTimeout(t));
+};
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
 // polls from here: in capture mode the page's own timers stand still (Playwright's waitForFunction polls with them)
 async function until(page, fn, timeout = 90000) {
   const end = Date.now() + timeout;
   for (;;) {
-    try { if (await page.evaluate(fn)) return; } catch (e) { if (!/context was destroyed|navigation|Target closed/i.test(e.message)) throw e; }
+    try { if (await step(`the page (waiting for ${fn})`, page.evaluate(fn))) return; } catch (e) { if (!/context was destroyed|navigation|Target closed/i.test(e.message)) throw e; }
     if (Date.now() > end) throw new Error(`timed out after ${timeout / 1000} s waiting for ${fn}`);
     await new Promise((r) => setTimeout(r, 150));
   }
 }
+
+// memory: one run's Chromium (software WebGL at 1080x1920) takes about 3-4.5 GB at its peak (the first frames); with
+// less, the system kills a browser process and its page stops answering (--stall ends the run then). Said up front.
+if (!flag('--list') && freemem() < 4.5 * 2 ** 30) console.warn(`note: ${(freemem() / 2 ** 30).toFixed(1)} GB of memory free (${(totalmem() / 2 ** 30).toFixed(1)} GB in all, ${cpus().length} CPUs): one capture needs about 3-4.5 GB; with less (or with other captures running at once) the system may kill the browser.`);
 
 const { server, base } = await startServer();
 const browser = await launch();
@@ -82,19 +112,21 @@ async function shotList() {
 
 // a trailer page, ready: waits through the shot's own reload (a shot in the other house reloads once with &map=)
 async function openShot(ctx, name, { size, extra = '' } = {}) {
-  const page = await ctx.newPage();
+  const page = await step('a new page', ctx.newPage());
   // the screen's scale set on the page itself (DevTools protocol), before it loads: the game then draws at 2x and a
   // screenshot is the full 1080x1920 (with the context's deviceScaleFactor alone, Page.captureScreenshot gave 540x960)
-  const cdp = await ctx.newCDPSession(page);
-  if (size) await cdp.send('Emulation.setDeviceMetricsOverride', { width: size.w, height: size.h, deviceScaleFactor: size.dpr, mobile: false });
+  const cdp = await step('DevTools', ctx.newCDPSession(page));
+  if (size) await step('the screen size (DevTools)', cdp.send('Emulation.setDeviceMetricsOverride', { width: size.w, height: size.h, deviceScaleFactor: size.dpr, mobile: false }));
   const errors = [];
+  crashed = new Promise((_, no) => page.on('crash', () => no(new Stall(`the page crashed (its renderer process died: out of memory? ${Math.round(freemem() / 2 ** 20)} MB free now)`))));
+  crashed.catch(() => {});
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   const q = new URLSearchParams({ trailer: name, capture: '1', nosplash: '1', seed: String(seed), fps: String(FPS) });
   if (hud) q.set('hud', hud);
-  await page.goto(`${base}?${q}${extra}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await step('the page load', page.goto(`${base}?${q}${extra}`, { waitUntil: 'domcontentloaded', timeout: 90000 }));
   await until(page, () => !!(window.__trailer && window.__trailer.ready));
-  const err = await page.evaluate(() => window.__trailer.error || null);
+  const err = await step('the page', page.evaluate(() => window.__trailer.error || null));
   if (err) throw new Error(err);
   return { page, cdp, errors, size };
 }
@@ -104,67 +136,80 @@ async function capture(meta, sizeKey) {
   const file = join(out, `${meta.name}-${size.tag}.mp4`);
   const silent = join(out, `.${meta.name}-${size.tag}.video.mp4`);
   const t0 = Date.now();
-  const ctx = await browser.newContext({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: size.dpr, serviceWorkers: 'block' });
+  const tag = `${meta.name} ${size.tag}`;
+  console.log(`${tag}: opening`);
+  const ctx = await step('a new browser context', browser.newContext({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: size.dpr, serviceWorkers: 'block' }));
   const audioSecs = Math.ceil(meta.setupSecs + meta.secs + 5);
   const { page, cdp, errors } = await openShot(ctx, meta.name, { size, extra: (audioOn ? `&audio=1&audioSecs=${audioSecs}` : '') + (meta.map ? `&map=${meta.map}` : '') });
   // a frame of the wrong size would be scaled by ffmpeg without a word: the first one is checked (PNG IHDR)
   const want = `${size.w * size.dpr}x${size.h * size.dpr}`;
   const pngSize = (b64) => { const b = Buffer.from(b64.slice(0, 64), 'base64'); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; };
   const shoot = async (i) => {
-    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
-    if (i === 0 && pngSize(data) !== want) throw new Error(`a frame is ${pngSize(data)}, not ${want} (devicePixelRatio ${await page.evaluate(() => devicePixelRatio)})`);
+    const { data } = await step(`${tag} frame ${i}: the screenshot`, cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true }));
+    if (i === 0 && pngSize(data) !== want) throw new Error(`a frame is ${pngSize(data)}, not ${want} (devicePixelRatio ${await step('the page', page.evaluate(() => devicePixelRatio))})`);
     return data;
   };
-  if (scream) await page.evaluate((b64) => { window.__trailerScream = b64; }, scream);
-  const setup = await page.evaluate(() => window.__trailer.prepare());   // { frames, fromMs }: the shot is staged, its first frame next
+  if (scream) await step('the page (the scream)', page.evaluate((b64) => { window.__trailerScream = b64; }, scream));
+  console.log(`${tag}: staging the shot`);
+  const setup = await step(`${tag}: staging the shot (prepare)`, page.evaluate(() => window.__trailer.prepare()), 3);   // { frames, fromMs }: the shot is staged, its first frame next
   const tLoaded = Date.now();
   const frames = setup.frames;
   let shotMs = 0;
+  // one line a frame: a run that stops is seen to stop (and --stall ends it)
+  // (the first frame compiles the shaders: slow in software WebGL, so it gets 3x the time)
+  const advance = (i) => step(`${tag} frame ${i}: the game's step and draw`, page.evaluate((i) => window.__trailer.frame(i), i), i === 0 ? 3 : 1);
+  const progress = (i) => {
+    const per = (Date.now() - tLoaded) / 1000 / (i + 1);
+    console.log(`${tag}: frame ${i + 1}/${frames} (${Math.round((i + 1) / frames * 100)}%), ${per.toFixed(2)} s a frame, ${clock(per * (frames - i - 1))} left`);
+  };
   if (preview) {
     const dir = join(out, 'preview');
     await mkdir(dir, { recursive: true });
     for (let i = 0; i < frames; i++) {
-      await page.evaluate((i) => window.__trailer.frame(i), i);
+      await advance(i);
       if (i % preview === 0 || i === frames - 1) {
         const data = await shoot(i);
         await writeFile(join(dir, `${meta.name}-${size.tag}-${String(i).padStart(3, '0')}.png`), Buffer.from(data, 'base64'));
       }
+      progress(i);
     }
-    const end = await page.evaluate(() => window.__trailer.finish());
-    await ctx.close();
+    const end = await step('the page (finish)', page.evaluate(() => window.__trailer.finish()));
+    await step('closing the page', ctx.close());
     return { shot: meta.name, size: size.tag, file: dir, frames, seconds: +(frames / FPS).toFixed(2), renderSecs: +((Date.now() - t0) / 1000).toFixed(1), loadSecs: +((tLoaded - t0) / 1000).toFixed(1), msPerFrame: Math.round((Date.now() - tLoaded) / frames), audio: { on: false, why: 'preview' }, errors, end };
   }
   await ffmpeg(['-f', 'image2pipe', '-c:v', 'png', '-framerate', String(FPS), '-i', '-',
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-movflags', '+faststart', silent], async (stdin) => {
     try {
       for (let i = 0; i < frames; i++) {
-        await page.evaluate((i) => window.__trailer.frame(i), i);
+        await advance(i);
         const a = Date.now();
         const data = await shoot(i);
         shotMs += Date.now() - a;
-        if (!stdin.write(Buffer.from(data, 'base64'))) await new Promise((r) => stdin.once('drain', r));
+        if (!stdin.write(Buffer.from(data, 'base64'))) await step(`${tag} frame ${i}: ffmpeg taking the frame`, new Promise((r) => stdin.once('drain', r)));
+        progress(i);
       }
     } finally { stdin.end(); }
   });
-  const end = await page.evaluate(() => window.__trailer.finish());   // what the shot showed (a check that it really happened)
+  console.log(`${tag}: frames done, the sound and the MP4`);
+  const end = await step('the page (finish)', page.evaluate(() => window.__trailer.finish()));   // what the shot showed (a check that it really happened)
   let audio = { on: false, why: audioOn ? '' : '--no-audio' };
   if (audioOn) {
-    const a = await page.evaluate(([from, secs]) => (window.__trailerAudio ? window.__trailerAudio(from, secs) : null), [setup.fromMs, frames / FPS]).catch((e) => ({ error: e.message }));
+    const a = await step(`${tag}: the sound (offline render)`, page.evaluate(([from, secs]) => (window.__trailerAudio ? window.__trailerAudio(from, secs) : null), [setup.fromMs, frames / FPS]), 3).catch((e) => { if (e instanceof Stall) throw e; return { error: e.message }; });
     if (!a) audio = { on: false, why: 'the game made no sound in this shot' };
     else if (a.error) audio = { on: false, why: `offline render failed: ${a.error}` };
     else {
       const wavFile = join(out, `.${meta.name}-${size.tag}.wav`);
       await writeFile(wavFile, wav(Buffer.from(a.pcm, 'base64'), a.rate, a.channels));
       const lead = Math.round(a.lead * 1000);
-      await ffmpeg(['-i', silent, '-i', wavFile, ...(lead > 0 ? ['-af', `adelay=${lead}:all=1`] : []),
-        '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', String(frames / FPS), '-movflags', '+faststart', file]);
+      await step(`${tag}: ffmpeg (adding the sound)`, ffmpeg(['-i', silent, '-i', wavFile, ...(lead > 0 ? ['-af', `adelay=${lead}:all=1`] : []),
+        '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', String(frames / FPS), '-movflags', '+faststart', file]));
       await rm(wavFile, { force: true });
       audio = { on: true, peak: +a.peak.toFixed(3) };
     }
   }
-  if (!audio.on) await ffmpeg(['-i', silent, '-c', 'copy', '-movflags', '+faststart', file]);
+  if (!audio.on) await step(`${tag}: ffmpeg (the MP4)`, ffmpeg(['-i', silent, '-c', 'copy', '-movflags', '+faststart', file]));
   await rm(silent, { force: true });
-  await ctx.close();
+  await step('closing the page', ctx.close());
   const secs = (Date.now() - t0) / 1000;
   return { shot: meta.name, size: size.tag, file, frames, seconds: +(frames / FPS).toFixed(2), renderSecs: +secs.toFixed(1), loadSecs: +((tLoaded - t0) / 1000).toFixed(1), msPerFrame: Math.round((Date.now() - tLoaded) / frames), screenshotMsPerFrame: Math.round(shotMs / frames), audio, errors, end };
 }
@@ -195,6 +240,14 @@ for (const name of want) {
       failed++;
       report.clips.push({ shot: name, size: SIZES[s].tag, failed: String(e && e.stack || e) });
       console.log(`${name} ${SIZES[s].tag}: FAILED ${e && e.message}`);
+      const lost = /Unable to capture screenshot|Target crashed|Target closed|has been closed/i.test(String(e && e.message));
+      if (lost) console.error(`  (the browser lost a process: out of memory? ${(freemem() / 2 ** 30).toFixed(1)} GB free now; one capture needs about 3-4.5 GB, see the note on parallel runs at the top of this file)`);
+      if (e instanceof Stall || lost) {
+        // the browser (or ffmpeg) no longer answers: no later clip would fare better. Loudly, and out (exit 3)
+        console.error(lost ? `\nBROWSER LOST: ${name} ${SIZES[s].tag}, ${stage}. The run stops here.` : `\nSTALLED: ${name} ${SIZES[s].tag}, ${stage}. ${e.message}. The run stops here.`);
+        await writeFile(join(out, opt('--report', 'report.json')), JSON.stringify({ ...report, stalled: stage }, null, 2)).catch(() => {});
+        process.exit(3);
+      }
     }
   }
 }
