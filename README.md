@@ -235,6 +235,10 @@ written) and plays it in the browser, e.g. `?trailer=caught`. The shots and what
 
     node tools/capture-trailer.mjs                     # every shot, 1080x1920 and 1920x1080, 30 fps, MP4 with the game's sound
     node tools/capture-trailer.mjs --shots caught --sizes v --scream my-scream.wav
+    node tools/capture-trailer.mjs --shots mic-bar --sizes v --guides   # the vertical frame map drawn on: a test render
+
+`--scream` feeds a recording into the scream recorder as the microphone's samples (the capture has no
+microphone); the game cuts, scores and replays it its own way. Without it a clearly synthetic beep stands in.
 
 It steps the game's clock frame by frame (software WebGL: about a second a frame) and needs ffmpeg; the
 clips go to `dist/trailer/` (never committed). On GitHub: Actions → «Render trailer shots» → Run workflow,

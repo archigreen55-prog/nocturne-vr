@@ -4,7 +4,8 @@
 // middle of a round (the player and a guard placed where the moment begins); from there the game plays it.
 //
 // A shot: { name (stable: scripts refer to it), secs, map ('dacha' | 'mansion'), hud ('clean' | 'off' | 'full'),
-//   hide (['clock']: not shown), focus ('mic': the microphone block big, in the lower third),
+//   hide (['clock']: not shown), focus ('mic': the microphone block big, in the lower third), bright (the game's own
+//   display brightness step, 0 = its default … 4, the top: src/debug/trailer.js; the night shots use the top step),
 //   what (one line for the list), setup(T) (stage it; may run game time), update(T, t, dt) (before each frame: t = the shot's second) }
 // T: src/debug/trailer.js api() — T.play({ level, difficulty }), T.at(x, z, yaw, pitch), T.keys(...), T.press(code),
 // T.db (the microphone's level, dB), T.guardAt(x, z, heading), T.cam ({ pos, look, fov } or null), T.tall (a vertical
@@ -14,7 +15,7 @@
 // x -2..3 z -5..0; the corridor z -7..-5; the living room x -2..5 z -14..-7 (the armchair -0.9, -12.6, the
 // fireplace 1.5, -12.9); the gate x 2.4..3.6 at z 9; the van at 8, 11 (rear north), the drop ring 8, 10.2.
 // The mansion: x -13..13, z -18..0; the alley with the van east of it (van 16.5, -6.4).
-import { move } from './trailer.js';
+import { move, ease } from './trailer.js';
 import { RemotePlayer } from '../net/remotePlayer.js';
 import { travelShow } from '../systems/travel.js';
 import { useDoor, nearestDoor } from '../systems/doors.js';
@@ -22,6 +23,7 @@ import { goPage } from '../systems/menu.js';
 import { S } from '../i18n/index.js';
 import { CFG } from '../config/index.js';
 import { clipLoudness } from '../audio/scream.js';
+import { audioContext } from '../audio/audio.js';
 
 // the player's eyes turn toward the next of the way's points (gain: how much of the turn a frame), and walk there
 function steer(T, way, gain, pitch) {
@@ -38,36 +40,93 @@ function openDoor(x, z) {
   return d;
 }
 
+// the lines the game says once a round (T.pastLine): Petrovych's «Ну що, хато, подрімаємо?» is dacha-sneak's (he goes to
+// nap), the crew's start line go-banner's (the start); every other shot begins after them
+const houseLine = (G) => G.guardLineT > 0 && G.guardSaid === S.guard.say.house;
+const crewLine = (G) => G.crewLineT > 0 && !!G.crewLine;
+
 const silence = -62, whisper = -46, voice = -30, shout = -14;   // the trailer profile's calibration: whisper -48, normal -30, shout -21
 
 // the result board (the game hangs it in the air in front of the player, at the van): the camera stays where the eyes
-// are and turns to the board, the lens so it fills the frame (in a vertical frame the player's own view cuts its sides)
+// are and turns to the board, the lens so it fills the frame. Vertical: the board is the picture (the HUD steps aside)
+// and sits in the promo kit's safe box above the subtitle band (src/debug/trailer.js): x 60…960 (900 of 1080 px, the
+// box's width and centre), its centre at y 724 of 1920, so it spans ~444…1004.
+// Horizontal: 96% of the width or 76% of the height, the HUD over it as before.
 function boardCam(T) {
   const { G } = T, b = G.board;
   // only this shot's own result (src/debug/trailer.js: a board left from before the shot is not drawn)
-  if (G.round.phase !== 'result' || !T.resultSeen || !b.floating || !b.mesh.visible) { T.cam = null; return; }
+  if (G.round.phase !== 'result' || !T.resultSeen || !b.floating || !b.mesh.visible) { T.cam = null; document.body.classList.remove('trailer-hudcut'); return; }
   const c = G.camera.getWorldPosition(G.camera.position.clone()), m = b.mesh.getWorldPosition(G.camera.position.clone());
-  // the lens that fits the board: 96% of the frame's width (a vertical frame), or 76% of its height if that comes first
-  // (a horizontal one: the HUD's top row and the message line stay clear of it)
   const p = b.mesh.geometry.parameters, d = c.distanceTo(m), aspect = innerWidth / innerHeight;
-  const tanW = (p.width / 2 / 0.96) / d / aspect, tanH = (p.height / 2 / 0.76) / d;
-  T.cam = { pos: [c.x, c.y, c.z], look: [m.x, m.y, m.z], fov: 2 * Math.atan(Math.max(tanW, tanH)) * 180 / Math.PI };
+  const fw = T.tall ? 900 / 1080 : 0.96, fh = T.tall ? 1 : 0.76;
+  const tanW = (p.width / 2 / fw) / d / aspect, tanH = (p.height / 2 / fh) / d;
+  T.cam = { pos: [c.x, c.y, c.z], look: [m.x, m.y, m.z], fov: 2 * Math.atan(Math.max(tanW, tanH)) * 180 / Math.PI, offsetX: T.tall ? (540 - 510) / 1080 : 0, offsetY: T.tall ? 0.5 - 724 / 1920 : 0 };
+  document.body.classList.toggle('trailer-hudcut', T.tall);
 }
 
-// --scream (tools/capture-trailer.mjs): the recording, as the samples the scream recorder would hold (mono, at most the
-// clip's own length: CFG.scream.before + after); null without it
-async function recordedVoice() {
-  if (!window.__trailerScream) return null;
-  const bin = atob(window.__trailerScream), u8 = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  const rate = 48000, buf = await new OfflineAudioContext(1, 1, rate).decodeAudioData(u8.buffer);
-  return { rate, samples: buf.getChannelData(0).slice(0, Math.round(rate * (CFG.scream.before + CFG.scream.after))) };
+// The voice in the microphone for the caught shot's scream replay. A capture has no microphone; the game's scream
+// recorder (audio/scream.js) keeps the last seconds of the microphone's samples in a ring and cuts its clip from there.
+// Here the samples come from a recording: --scream <a real recording> (tools/capture-trailer.mjs), or, without one, a
+// clearly synthetic placeholder (a two-tone electronic beep, no voice). Resampled to the game's audio rate and brought
+// up so its loudest 50 ms are at -10 dBFS (as a phone's auto-gain brings up a voice). null: no audio context.
+async function screamVoice() {
+  const ctx = audioContext();
+  if (!ctx) return null;
+  const rate = ctx.sampleRate, max = Math.round(rate * 3);
+  let samples, placeholder = false;
+  if (window.__trailerScream) {
+    const bin = atob(window.__trailerScream), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const buf = await new OfflineAudioContext(1, 1, rate).decodeAudioData(u8.buffer);
+    samples = buf.getChannelData(0).slice(0, max);
+  } else {
+    placeholder = true;
+    samples = new Float32Array(Math.round(rate * 1.4));
+    for (let i = 0, ph = 0; i < samples.length; i++) {
+      const t = i / rate, f = Math.floor(t / 0.14) % 2 ? 660 : 880;   // beep-beep, alternating, square-ish: not a voice
+      ph += f / rate;
+      const env = Math.min(1, t / 0.02, (1.4 - t) / 0.08);
+      samples[i] = env * Math.tanh(4 * Math.sin(2 * Math.PI * ph)) * 0.5;
+    }
+  }
+  const k = Math.pow(10, (-10 - clipLoudness(samples, rate)) / 20);
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.max(-1, Math.min(1, samples[i] * k));
+  return { rate, samples, placeholder };
+}
+
+// what the recorder's tap on the microphone would deliver (audio/scream.js push()): the voice from the shot's second
+// `at`, silence before and after; the ring is the recorder's own (its size, its rate)
+function micTap(T, voice, at) {
+  const sc = T.G.scream;
+  sc.rate = voice.rate;
+  // the ring full of the silence the microphone heard before the shot (the setup's time)
+  sc.ring = new Float32Array(Math.ceil(voice.rate * CFG.scream.buffer)); sc.w = 0; sc.filled = sc.ring.length;
+  sc.mode = 'trailer'; sc.ready = true;   // (start() leaves a recorder with a mode alone)
+  T.tap = { voice, from: Math.round(at * voice.rate), n: 0 };
+}
+const tapSample = (T, j) => { const v = T.tap.voice, k = j - T.tap.from; return k >= 0 && k < v.samples.length ? v.samples[k] : 0; };
+// the samples up to the shot's second t, into the ring
+function tapTo(T, t) {
+  const end = Math.round(t * T.tap.voice.rate);
+  if (end <= T.tap.n) return;
+  const block = new Float32Array(end - T.tap.n);
+  for (let i = 0; i < block.length; i++) block[i] = tapSample(T, T.tap.n + i);
+  T.G.scream.push(block);
+  T.tap.n = end;
+}
+// the microphone's level at second t, measured as the game measures it (audio/mic.js: the mean square of the last
+// 2048 samples, in dB); digital silence reads as the trailer's silence
+function tapDb(T, t) {
+  const end = Math.round(t * T.tap.voice.rate);
+  let sum = 0;
+  for (let j = end - 2048; j < end; j++) { const v = tapSample(T, j); sum += v * v; }
+  return Math.max(silence, 10 * Math.log10(sum / 2048 + 1e-12));
 }
 
 export const SHOTS = [
   // ---------------------------------------------------------------------------------------------------------------
   {
-    name: 'van-arrival', secs: 7, map: 'dacha', hud: 'off',
+    name: 'van-arrival', bright: 4, secs: 7, map: 'dacha', hud: 'off',
     what: 'the game\'s own "on the way to the dacha" card, then the crew\'s van parked at the dacha\'s gate at night (the van itself never drives in the game)',
     setup(T) {
       T.play({ level: 'first' });
@@ -84,7 +143,7 @@ export const SHOTS = [
   },
   // ---------------------------------------------------------------------------------------------------------------
   {
-    name: 'dacha-sneak', secs: 7, map: 'dacha', hud: 'clean',
+    name: 'dacha-sneak', bright: 4, secs: 7, map: 'dacha', hud: 'clean',
     what: 'first person, crouched, through the dark hall and corridor to the living room\'s doorway: Petrovych, two steps away, ambles to his armchair for a nap (the player has no flashlight in the game: the only beam is the guard\'s)',
     setup(T) {
       T.play({ level: 'first' });
@@ -120,6 +179,7 @@ export const SHOTS = [
       T.at(1.4, -10.4, T.yawTo(1.4, -10.4, p.x, p.z), -0.22);   // crouched in the living room, 2.3 m from him
       T.press('KeyC');
       T.sim(0.6);
+      T.facts.pastCrewLine = T.pastLine(crewLine, 8);   // the crew's start line is go-banner's: this shot begins after it
     },
     update(T, t) {
       T.db = t > 0.3 && t < 2.9 ? voice : silence;   // talking out loud next to him (ends: the cut to black, caught)
@@ -137,8 +197,12 @@ export const SHOTS = [
     what: 'the microphone bar: silence, whisper, voice, shout — and Petrovych, in the library two rooms away, hears the shout and comes to look (his flashlight in the doorway)',
     setup(T) {
       T.play({ level: 'first' });
-      T.guardAt(-7.0, -10.0, 0);     // in the library, two rooms away
       T.at(0.2, -2.0, T.yawTo(0.2, -2.0, 0.6, -9.0), -0.04);   // the hall, looking through the corridor into the living room
+      T.sim(0.2);                    // in the house: the round is on
+      // dacha-sneak's line (Petrovych's «Ну що, хато…»; this level's crew says nothing at the start): this shot begins after it
+      T.facts.pastHouseLine = T.pastLine(houseLine);
+      T.guardAt(-7.0, -10.0, 0);     // in the library, two rooms away
+      T.at(0.2, -2.0, T.yawTo(0.2, -2.0, 0.6, -9.0), -0.04);
       T.sim(0.6);
     },
     update(T, t) {
@@ -167,26 +231,23 @@ export const SHOTS = [
   // ---------------------------------------------------------------------------------------------------------------
   {
     name: 'caught', secs: 8, map: 'dacha', hud: 'clean', hide: ['clock'],
-    what: 'a shout, Petrovych runs in, CAUGHT, the result board with the scream line (the replay plays with --scream <a real recording>)',
+    what: 'a shout, Petrovych runs in, CAUGHT, the result board: the scream line, the replay plays (--scream <a real recording>; without it a synthetic placeholder beep, not a voice)',
     async setup(T) {
-      T.voice = await recordedVoice();
+      T.voice = await screamVoice();
       T.play({ level: 'first' });
+      if (T.voice) { micTap(T, T.voice, 0.3); T.facts.placeholder = T.voice.placeholder; }
       T.at(0.5, -6.0, T.yawTo(0.5, -6.0, -5.0, -6.0), -0.04);   // the corridor, looking west: he comes from there
       T.guardAt(-5.0, -6.0, -Math.PI / 2);
       T.sim(0.2);
     },
     update(T, t) {
-      T.db = t > 0.3 && t < 1.1 ? shout : silence;
-      // the scream replay: a capture has no microphone, so the game's recorder (audio/scream.js) has nothing to cut a
-      // clip from. With --scream, a real recording of a voice is that clip — kept as the recorder keeps one (the round
-      // time of the shout, its loudness); the guard who comes marks it, and the result board plays it, as in a round.
-      // Without it the board says what is true: the shout was not recorded.
-      if (T.voice && T.when(t, 0.3)) {
-        const sc = T.G.scream;
-        sc.rate = T.voice.rate;
-        sc.best = { samples: T.voice.samples, t: T.G.round.t, db: clipLoudness(T.voice.samples, T.voice.rate), heard: null };
-      }
-      if (T.G.scream.playing) T.facts.replay = true;
+      // the voice in the microphone from 0.3 s: its samples into the recorder's ring, its level is the microphone's. From
+      // there it is the game's own: the level reads КРИК, the recorder cuts its clip around the shout, the guard who
+      // comes marks it, the board names it and plays it once by itself, then «Ще раз послухати»
+      if (T.tap) { tapTo(T, t + 1 / T.fps); T.db = tapDb(T, t); } else T.db = t > 0.3 && t < 1.1 ? shout : silence;
+      const sc = T.G.scream;
+      if (sc.best && !T.facts.clip) T.facts.clip = { t: +sc.best.t.toFixed(2), db: +sc.best.db.toFixed(1), heard: sc.best.heard || null };
+      if (sc.playing && !T.facts.replayAt) T.facts.replayAt = +t.toFixed(2);
       boardCam(T);
       if (T.G.caughtT >= 0 && !T.facts.caughtAt) T.facts.caughtAt = +t.toFixed(2);
       if (T.G.round.phase === 'result') T.facts.result = T.G.round.result && T.G.round.result.kind;
@@ -202,6 +263,7 @@ export const SHOTS = [
       T.at(0.8, 2.6, 0);
       openDoor(0, 0);                       // the front door (slowly: no creak)
       T.sim(4);
+      T.facts.pastHouseLine = T.pastLine(houseLine);   // dacha-sneak's line: this shot begins after it
       T.at(0.6, 3.4, T.yawTo(0.6, 3.4, 0, -2), -0.1);
       const f = T.friend = new RemotePlayer({ id: 'friend', name: S.crew.names.rita, thief: 'rita' });
       T.G.scene.add(f.group);
@@ -224,7 +286,7 @@ export const SHOTS = [
   },
   // ---------------------------------------------------------------------------------------------------------------
   {
-    name: 'mansion-night', secs: 7, map: 'mansion', hud: 'off',
+    name: 'mansion-night', bright: 4, secs: 7, map: 'mansion', hud: 'off',
     what: 'the mansion at night: up the alley along its wall to the crew\'s van under the lamp — a slow camera move (the player waits by the van, out of the frame)',
     setup(T) {
       T.play({ level: 'm8' });
@@ -248,6 +310,7 @@ export const SHOTS = [
       T.at(3.0, 7.6, Math.PI);
       openDoor(3.0, 9.0);   // the gate (slowly: no creak)
       T.sim(4);
+      T.facts.pastHouseLine = T.pastLine(houseLine);   // dacha-sneak's line: this shot begins after it
       // the candelabrum (small: the view stays open), picked up the player's way: in front of it, looking at it, E
       const g = T.g, ok = (x) => x.takeable && !x.twoHanded && x.state === 'rest' && x.value > 0;
       const it = g.loot.items.find((x) => x.id === 'candelabrum' && ok(x)) || g.loot.items.find(ok);
@@ -285,6 +348,14 @@ export const SHOTS = [
       if (T.when(t, 3.6)) pick('hard');
       if (T.when(t, 4.8)) pick('medium');
       T.facts.difficulty = T.G.difficulty;
+      // vertical: the panel is scaled up and scrolls (src/debug/trailer.js); after the tap, a thumb's scroll down to the
+      // level's card and the difficulty buttons
+      // (to the panel's end: the card, «Складність», «Грати»; measured once the tap has opened the level's card)
+      const card = document.querySelector('#overlay .card');
+      if (T.tall && card && t >= 1.5) {
+        if (T.scrollTo === undefined) T.scrollTo = Math.max(0, card.scrollHeight - card.clientHeight);
+        card.scrollTop = T.scrollTo * ease((t - 1.5) / 0.8);
+      }
     },
   },
   // ---------------------------------------------------------------------------------------------------------------
@@ -302,6 +373,8 @@ export const SHOTS = [
       T.sim(0.2);
       T.press('KeyE');   // the can in hand
       T.sim(0.3);
+      // the crew's start line (go-banner's) and Petrovych's «Ну що, хато…» (dacha-sneak's): this shot begins after both
+      T.facts.pastLines = T.pastLine([crewLine, houseLine], 18);
       T.facts.can = !!(g.hands.desk && g.hands.desk.def.kind === 'can');
       const G = T.G;
       T.at(0.0, -4.6, T.yawTo(0.0, -4.6, G.patrol.x, G.patrol.z), 0.05);   // the hall's back, behind him

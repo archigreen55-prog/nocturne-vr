@@ -13,9 +13,13 @@
 //   node tools/capture-trailer.mjs --list                the shots, their length and what they show
 //   node tools/capture-trailer.mjs --list --json         their names only, as JSON (.github/workflows/trailer.yml)
 //   node tools/capture-trailer.mjs --preview 15          no video: a PNG every 15th frame (quick look while writing a shot)
-//   node tools/capture-trailer.mjs --scream voice.wav    the caught shot's scream replay plays this recording (a real
-//                                                        voice: the capture has no microphone; without it the board says
-//                                                        the shout was not recorded — which is true)
+//   node tools/capture-trailer.mjs --scream voice.wav    the caught shot's shout: this recording goes into the scream
+//                                                        recorder as the microphone's samples (the capture has no
+//                                                        microphone), the game cuts and replays it its own way; without
+//                                                        it a clearly synthetic beep stands in (a placeholder, never a voice)
+//   node tools/capture-trailer.mjs --guides --sizes v    a test render with the promo kit's vertical frame map drawn on
+//                                                        it (the safe box x 60…960 y 288…1500, the subtitle band
+//                                                        y 1160…1380): <shot>-1080x1920-guides.mp4, never a clip to use
 //   node tools/capture-trailer.mjs --stall 120           a step (page load, a frame, a screenshot, ffmpeg, the sound)
 //                                                        that gives no answer in 120 s stops the whole run, loudly:
 //                                                        which shot, which frame, which step; exit code 3
@@ -48,6 +52,7 @@ for (const s of sizes) if (!SIZES[s]) throw new Error(`--sizes: "${s}" (v = 1080
 const seed = +opt('--seed', 1) || 1;
 const hud = opt('--hud', '');
 const preview = +opt('--preview', 0) || 0;
+const guides = flag('--guides');   // the promo kit's vertical frame map drawn over the picture: <shot>-1080x1920-guides.mp4
 const audioOn = !flag('--no-audio') && !preview;
 const screamFile = opt('--scream', '');
 const STALL = Math.max(5, +opt('--stall', 120) || 120) * 1000;
@@ -133,14 +138,15 @@ async function openShot(ctx, name, { size, extra = '' } = {}) {
 
 async function capture(meta, sizeKey) {
   const size = SIZES[sizeKey];
-  const file = join(out, `${meta.name}-${size.tag}.mp4`);
-  const silent = join(out, `.${meta.name}-${size.tag}.video.mp4`);
+  const stem = `${meta.name}-${size.tag}${guides && sizeKey === 'v' ? '-guides' : ''}`;
+  const file = join(out, `${stem}.mp4`);
+  const silent = join(out, `.${stem}.video.mp4`);
   const t0 = Date.now();
   const tag = `${meta.name} ${size.tag}`;
   console.log(`${tag}: opening`);
   const ctx = await step('a new browser context', browser.newContext({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: size.dpr, serviceWorkers: 'block' }));
   const audioSecs = Math.ceil(meta.setupSecs + meta.secs + 5);
-  const { page, cdp, errors } = await openShot(ctx, meta.name, { size, extra: (audioOn ? `&audio=1&audioSecs=${audioSecs}` : '') + (meta.map ? `&map=${meta.map}` : '') });
+  const { page, cdp, errors } = await openShot(ctx, meta.name, { size, extra: (audioOn ? `&audio=1&audioSecs=${audioSecs}` : '') + (meta.map ? `&map=${meta.map}` : '') + (guides ? '&guides=1' : '') });
   // a frame of the wrong size would be scaled by ffmpeg without a word: the first one is checked (PNG IHDR)
   const want = `${size.w * size.dpr}x${size.h * size.dpr}`;
   const pngSize = (b64) => { const b = Buffer.from(b64.slice(0, 64), 'base64'); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; };
@@ -169,7 +175,7 @@ async function capture(meta, sizeKey) {
       await advance(i);
       if (i % preview === 0 || i === frames - 1) {
         const data = await shoot(i);
-        await writeFile(join(dir, `${meta.name}-${size.tag}-${String(i).padStart(3, '0')}.png`), Buffer.from(data, 'base64'));
+        await writeFile(join(dir, `${stem}-${String(i).padStart(3, '0')}.png`), Buffer.from(data, 'base64'));
       }
       progress(i);
     }
@@ -198,7 +204,7 @@ async function capture(meta, sizeKey) {
     if (!a) audio = { on: false, why: 'the game made no sound in this shot' };
     else if (a.error) audio = { on: false, why: `offline render failed: ${a.error}` };
     else {
-      const wavFile = join(out, `.${meta.name}-${size.tag}.wav`);
+      const wavFile = join(out, `.${stem}.wav`);
       await writeFile(wavFile, wav(Buffer.from(a.pcm, 'base64'), a.rate, a.channels));
       const lead = Math.round(a.lead * 1000);
       await step(`${tag}: ffmpeg (adding the sound)`, ffmpeg(['-i', silent, '-i', wavFile, ...(lead > 0 ? ['-af', `adelay=${lead}:all=1`] : []),

@@ -3,7 +3,8 @@
 // &capture=1, taken the page's clock). A shot stages a moment through the game's own systems — the same
 // functions a round calls — and never draws anything the game would not: no fake props, no fake HUD.
 //
-//   ?trailer=<shot>              the shot, live (real time), looping; &hud=off|clean|full overrides the shot's HUD
+//   ?trailer=<shot>              the shot, live (real time), looping; &hud=off|clean|full overrides the shot's HUD;
+//                                &bright=0…4 the display brightness step (the game's own setting) instead of the shot's
 //   ?trailer=<shot>&capture=1    for tools/capture-trailer.mjs: the tool steps it frame by frame
 //   ?trailer=list                nothing staged; window.__trailer.list() names the shots
 //
@@ -12,6 +13,7 @@
 // The shots themselves: src/debug/trailerShots.js.
 import { G, $ } from '../systems/state.js';
 import { Hud } from '../ui/hud.js';
+import { brightnessStep, brightnessState } from '../systems/brightness.js';
 import { TRAILER_CAPTURE, TRAILER_FPS } from './trailerClock.js';
 import { SHOTS } from './trailerShots.js';
 
@@ -26,27 +28,63 @@ body.trailer-off #hud, body.trailer-off #edgeflash { display: none !important; }
 body.trailer { cursor: none; }
 body.trailer #hud { --sl: 14px; --sr: 14px; --st: 12px; --sb: 14px; }
 body.trailer #hud .hud-tr { right: var(--sr); }
-/* A vertical frame (1080x1920, 540 CSS px wide at 2x) is watched on a phone held upright: the HUD, made for a phone held
-   sideways, is scaled up 1.8x here (and only here): its smallest text (the guard's name, 12.5 px here) is 45 px in the video, the clock 108 px */
-body.trailer-tall #hud { zoom: 1.8; }
-/* 300 CSS px wide once scaled: the guard top left, the clock (and its alarm / goal lines) top right, so the two never
-   run into each other; the microphone, when it shows, lower right above the message line */
-body.trailer-tall #hud .hud-tl { max-width: 150px; }
+/* A vertical frame (1080x1920: 540x960 CSS px at 2x) is watched on a phone held upright, under the apps' own buttons.
+   The promo kit's frame map (1080x1920 px): a safe box x 60…960, y 288…1500 (everything a viewer must read is inside);
+   inside it the band y 1160…1380 is the editor's subtitles' (no game UI there). The HUD, made for a phone held sideways,
+   is scaled 1.8x here (and only here): its units are then 300 x 533.3 for the whole frame, the safe box x 16.7…266.7,
+   y 80…416.7, the band y 322.2…383.3. Laid out in the safe box:
+   - the top row (a grid): the guard top left, the clock (with its alarm / goal lines) top right;
+   - under that row, as wide as the box: the guard's spoken line, the crew's line and the messages;
+   - the microphone, small and on one line (its label beside the bar), in the box's bottom right corner, between the
+     band and the box's edge (y ~1400…1500): it is not the subject (the game shows it while there is something to hear).
+   The guard's name is 45 px tall in the video, the clock ~94 px, the messages 58 px. Nothing reaches the band. */
+body.trailer-tall #hud:not([hidden]) { zoom: 1.8; --sl: 17px; --sr: 34px; --st: 80px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr; align-items: start; column-gap: 8px;
+  padding: var(--st) var(--sr) 0 var(--sl); }
+body.trailer-tall #hud .hud-tl { position: static; grid-column: 1; grid-row: 1; max-width: none; }
 body.trailer-tall #hud .gsus .gsus-name { font-size: 12.5px; }
-body.trailer-tall #hud .hud-tc { left: auto; right: var(--sr); transform: none; text-align: right; max-width: 140px; }
-body.trailer-tall #hud .hud-tr { top: auto; bottom: calc(var(--sb) + 96px); width: 128px; }
-body.trailer-tall #hud .hud-msg { max-width: 270px; }
+body.trailer-tall #hud .hud-tc { position: static; grid-column: 2; grid-row: 1; justify-self: end; transform: none; text-align: right; max-width: 120px; }
+body.trailer-tall #hud .hud-msg { position: static; grid-column: 1 / 3; grid-row: 2; justify-self: center; transform: none; max-width: 250px; box-sizing: border-box; margin-top: 8px; }
+body.trailer-tall #hud .hud-tr { position: absolute; left: auto; right: var(--sr); top: auto; bottom: 116.7px; width: auto;
+  flex-direction: row; align-items: center; gap: 6px; }
+body.trailer-tall #hud .miclabel { font-size: 13px; }
+body.trailer-tall #hud .bar { width: 70px; height: 9px; }
+body.trailer-tall #hud .bar .fill { top: 2px; bottom: 2px; }
+body.trailer-tall #hud .micdb { display: none; }
+/* the GO banner: under the top row and its message line, above the band, centred on the box */
+body.trailer-tall #gobanner { top: 42%; right: 30px; }
+/* The menu (level-card) in a vertical frame: the game's own portrait layout (one column, src/style/menu.css), its panel
+   scaled 1.5x and fitted to the safe box above the subtitle band (y 288…1160 of 1920: CSS x 30…480, y 144…580). The
+   panel scrolls, as the game's own does when a screen is short (overflow-y: auto); the shot scrolls it as a thumb
+   would. The body text is ~39 px tall in the video (13 px x 1.5 x 2). */
+body.trailer-tall #overlay { display: block; }
+body.trailer-tall #overlay .card { position: absolute; left: 20px; top: 96px; zoom: 1.5;   /* (its own offsets are zoomed too: 30, 144 CSS px) */
+   width: 300px; height: 290.7px; max-width: none; max-height: none;
+  margin: 0; padding: 10px 12px; scrollbar-width: none; }
+/* the travel card (van-arrival): 1.8x, centred in the same part of the safe box */
+body.trailer-tall #travel { padding: 144px 60px 380px 30px; }
+body.trailer-tall #travel .tv-box { zoom: 1.8; }
+/* the shot's own camera on the result board (caught): the board is the picture; the HUD steps aside */
+body.trailer-hudcut #hud, body.trailer-hudcut #edgeflash { display: none !important; }
+/* --guides (tools/capture-trailer.mjs; &guides=1): the frame map drawn over a vertical test render (never in a clip) */
+#trailerguides { position: fixed; inset: 0; z-index: 99; pointer-events: none; }
+#trailerguides .safe { position: absolute; left: 5.556%; right: 11.111%; top: 15%; bottom: 21.875%; outline: 2px dashed #00e5ff; }
+#trailerguides .band { position: absolute; left: 5.556%; right: 11.111%; top: 60.417%; height: 11.458%; background: rgba(255, 0, 200, .22); outline: 2px solid #ff00c8; }
+#trailerguides .mid { position: absolute; left: 9.259%; width: 75.926%; top: 66.146%; border-top: 2px dotted #ff00c8; }
+#trailerguides b { position: absolute; font: 700 11px system-ui, sans-serif; color: #00e5ff; text-shadow: 0 0 3px #000; }
 /* shot.hide: 'clock' — the clock, the alarm and the goal under it (top centre) are not shown */
 body.trailer-noclock #hud .hud-tc { display: none; }
-/* shot.focus: 'mic' — the microphone block is the subject: the game's own bar, label and hint, moved to the lower third
-   and drawn big (a scale of the element, not a crop of the picture) */
-body.trailer-micfocus #hud .hud-tr { left: 50%; right: auto; top: auto; bottom: 24%; width: 420px; transform: translateX(-50%); text-align: center; }
-body.trailer-tall.trailer-micfocus #hud .hud-tr { width: 262px; }
+/* shot.focus: 'mic' — the microphone block is the subject: the game's own bar, label and hint, drawn big (a scale of the
+   element, not a crop of the picture). Horizontal: the lower third. Vertical: in the safe box, just above the subtitle
+   band (its bottom at y 1138 of 1920; HUD units: 533.3 - 316 = 217.3 from the bottom), centred on the box */
+body.trailer-micfocus #hud .hud-tr { position: absolute; left: 50%; right: auto; top: auto; bottom: 24%; width: 420px; transform: translateX(-50%); text-align: center; }
+body.trailer-tall.trailer-micfocus #hud .hud-tr { left: 141.7px; right: auto; bottom: 217.3px; width: 240px; flex-direction: column; align-items: stretch; gap: 3px; }   /* centred on the safe box (x 510) */
+body.trailer-tall.trailer-micfocus #hud .bar { width: auto; }
 body.trailer-micfocus #hud .miclabel { font-size: 30px; }
 body.trailer-micfocus #hud .bar { height: 26px; border-radius: 7px; }
 body.trailer-micfocus #hud .bar .fill { top: 5px; bottom: 5px; }
 body.trailer-micfocus #hud .bar .tick { width: 3px; margin-left: -1.5px; }
-body.trailer-micfocus #hud .micdb { font-size: 17px; }
+body.trailer-micfocus #hud .micdb { display: block; font-size: 17px; }
 `;
 function setHud(mode, shot) {
   const B = document.body.classList;
@@ -79,10 +117,27 @@ function api(shot) {
     get tall() { return innerHeight > innerWidth; },   // a vertical frame (9:16): a free camera frames it its own way
     db: -62,          // what the microphone hears (dB): -62 = silence; the game's own levels decide ШЕПІТ / ГОЛОС / КРИК
     facts: {},        // what the shot saw happen (finish(): the capture's report and the smoke test check it)
-    // game time without drawing (setup only: fast, the same fixed steps as the tests)
-    sim(seconds) { g.sim(seconds); },
+    // game time without drawing (setup only: fast, the same fixed steps as the tests). The guard's spoken line and the
+    // messages count down in the game's per-frame hooks (systems/panel.js, messages.js), which a step without a frame
+    // skips: they count down here by the same time, as they would have in play (a line said during the setup does not
+    // stay fresh until the first frame)
+    sim(seconds) { g.sim(seconds); G.guardLineT -= seconds; G.flashT -= seconds; },
     // frames with drawing and the page's timers (setup only); live: game time without drawing
     steps(n) { if (window.__trailerClock) window.__trailerClock.step(n); else g.sim(n / TRAILER_FPS); },
+    // The game says some lines once a round (Petrovych's «Ну що, хато…» 4 s in, the crew's start line): in a
+    // montage they would repeat, so each belongs to one shot. Another shot starts after it: game time runs (setup
+    // only, no drawing) until the line has been on screen and has gone. on(G): the line is showing; several: each
+    // has shown (they may overlap) and none is showing now. Max: seconds. False: a line never came in that time.
+    pastLine(on, max = 12) {
+      const ons = [].concat(on), seen = ons.map(() => false);
+      for (let k = 0; k < max * 10; k++) {
+        const now = ons.map((f) => f(G));
+        now.forEach((v, i) => { if (v) seen[i] = true; });
+        if (seen.every(Boolean) && !now.some(Boolean)) return true;
+        T.sim(0.1);
+      }
+      return false;
+    },
     // true once: the first frame at or after the shot's second `s`
     when(t, s) { if (t + 1e-6 < s || done.has(s)) return false; done.add(s); return true; },
     // a round of a level, as the menu's «Грати» starts it: the level, the difficulty, the van; then playing
@@ -139,7 +194,14 @@ function hookCamera(T) {
   const frame = (scene, camera) => {
     if (T.cam && camera === G.camera) {
       const P = T.cam.pos, L = T.cam.look, fov = T.cam.fov || G.camera.fov;
-      if (cam.fov !== fov || cam.aspect !== G.camera.aspect) { cam.fov = fov; cam.aspect = G.camera.aspect; cam.updateProjectionMatrix(); }
+      // offsetX / offsetY: the picture moved left / up by this share of the frame's width / height (a shifted lens, no tilt)
+      const ox = T.cam.offsetX || 0, oy = T.cam.offsetY || 0;
+      if (cam.fov !== fov || cam.aspect !== G.camera.aspect || cam.ox !== ox || cam.oy !== oy) {
+        cam.fov = fov; cam.aspect = G.camera.aspect; cam.ox = ox; cam.oy = oy;
+        const w = 1000, h = 1000 / cam.aspect;
+        if (ox || oy) cam.setViewOffset(w, h, ox * w, oy * h, w, h); else cam.clearViewOffset();
+        cam.updateProjectionMatrix();
+      }
       cam.position.set(P[0], P[1], P[2]);
       cam.lookAt(L[0], L[1], L[2]);
       if (T.cam.roll) cam.rotateZ(T.cam.roll);
@@ -151,11 +213,21 @@ function hookCamera(T) {
   r.render = guarded;
 }
 
+// &guides=1 (capture-trailer --guides): the promo kit's vertical frame map over the picture, for a test render
+function guides() {
+  if (!q.get('guides') || innerHeight <= innerWidth) return;
+  const el = document.createElement('div');
+  el.id = 'trailerguides';
+  el.innerHTML = '<div class="safe"><b style="left:4px;top:2px">safe 60…960 × 288…1500</b></div><div class="band"><b style="left:4px;top:2px">subtitles 1160…1380</b></div><div class="mid"></div>';
+  document.body.append(el);
+}
+
 export function startTrailer(name) {
   const style = document.createElement('style');
   style.textContent = STYLE;
   document.head.append(style);
   document.body.classList.add('trailer');
+  guides();
   const list = () => SHOTS.map((s) => ({ name: s.name, secs: s.secs, map: s.map || 'dacha', hud: s.hud || 'clean', what: s.what, setupSecs: s.setupSecs || 6 }));
   const shot = SHOTS.find((s) => s.name === name);
   const W = window.__trailer = { shot: name, ready: false, error: null, list };
@@ -179,6 +251,11 @@ export function startTrailer(name) {
   const frames = Math.round(shot.secs * TRAILER_FPS);
   let staged = false, t = 0;
   W.prepare = async () => {
+    // the display brightness: the game's own setting (Налаштування → Яскравість, − / +; systems/brightness.js), set the
+    // way its «+» sets it. shot.bright: the step (0 = the game's default, 4 = the brightest; «Надворі» is not used)
+    const bright = q.has('bright') ? +q.get('bright') : shot.bright || 0;
+    for (let k = 0; k < bright; k++) brightnessStep(1);
+    T.facts.bright = brightnessState().effective;
     await shot.setup(T);
     setHud(hud, shot);
     G.flashT = 0;   // the round's opening message («Ще раз…») belongs to the moment before the shot
