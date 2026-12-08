@@ -2,15 +2,19 @@
 // short-lived TURN permission (4 h) so two phones on mobile networks can still meet. The TURN key is the
 // Worker's secret (TURN_KEY_ID, TURN_KEY_API_TOKEN, set by .github/workflows/turn-worker.yml from the repo's
 // secrets): nothing secret is in this file. Only the game's pages may ask, a few times a minute per address.
-const ORIGIN = 'https://archigreen55-prog.github.io';
+// The game's pages: GitHub Pages, and itch.io's two HTML5 file servers (html-classic: every itch.io game
+// shares it; html: the SharedArrayBuffer option). Keep in step with src/config/net.js turnOrigin.
+const ORIGINS = ['https://archigreen55-prog.github.io', 'https://html-classic.itch.zone', 'https://html.itch.zone'];
 const TTL = 4 * 3600;          // s: how long a permission lives
 const PER_MIN = 6;             // asks per minute from one address (this copy's memory: a brake, not a wall)
 const seen = new Map();        // ip -> times of its asks (ms)
 
 export default {
   async fetch(req, env) {
-    const cors = { 'Access-Control-Allow-Origin': ORIGIN, Vary: 'Origin', 'Cache-Control': 'no-store' };
-    if (req.headers.get('Origin') !== ORIGIN) return new Response('forbidden', { status: 403 });
+    const origin = req.headers.get('Origin');
+    if (!ORIGINS.includes(origin)) return new Response('forbidden', { status: 403, headers: { Vary: 'Origin' } });
+    // one origin per answer (the header takes no list): the asking page's own, now known to be one of ours
+    const cors = { 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Cache-Control': 'no-store' };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '86400' } });
     if (req.method !== 'GET') return new Response('method not allowed', { status: 405, headers: cors });
     const ip = req.headers.get('CF-Connecting-IP') || '?', now = Date.now();

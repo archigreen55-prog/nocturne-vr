@@ -16,8 +16,8 @@ export const net = {
   stun: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'],
   // W8c: the Worker that hands out short-lived TURN permissions (tools/turn-worker/, Cloudflare). Asked only
   // from the game's sites (the Worker refuses other pages); no answer in turnTimeout s = STUN only, as before.
-  // itch.io (2026-12-04): its file servers are asked too, but the Worker answers them only once its own list
-  // has them (tools/turn-worker/worker.js ORIGIN); until then: refused at once, STUN only, as before
+  // itch.io (2026-12-04): its two file servers too. The Worker's own list (tools/turn-worker/worker.js ORIGINS)
+  // must name the same three; an origin it refuses gets STUN only, at once, as before.
   turnWorker: 'https://nocturne-turn.archigreen55.workers.dev/',
   turnOrigin: ['https://archigreen55-prog.github.io', 'https://html-classic.itch.zone', 'https://html.itch.zone'],
   turnTimeout: 3,

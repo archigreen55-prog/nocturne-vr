@@ -231,8 +231,9 @@ line there, and a «Відкрити гру в окремій вкладці ↗
 out when the frame's browser refuses the microphone). On an iPhone in the frame the round's «Прогрес збережено»
 line becomes a warning: Safari keeps a frame's storage only until it is closed (play in the own tab or keep
 the code). `?embed=1` shows the same on any site. Co-op works
-there; TURN needs the Worker to accept itch.io's origins too (`tools/turn-worker/worker.js` `ORIGIN`; the game
-already asks from `html-classic.itch.zone` / `html.itch.zone`, `src/config/net.js` `turnOrigin`).
+there, with TURN: the Worker answers exactly GitHub Pages, `html-classic.itch.zone` and `html.itch.zone`
+(`tools/turn-worker/worker.js` `ORIGINS`, kept in step with `src/config/net.js` `turnOrigin`). A change there
+deploys itself when it reaches `main` (`.github/workflows/turn-worker.yml`).
 
 ## Tests
 

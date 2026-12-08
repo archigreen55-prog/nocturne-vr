@@ -128,3 +128,43 @@ test('itch.io: the zip (tools/build-itch.mjs) holds only the game (no tests/tool
     await ctx.close();
   } finally { zone.close(); page.close(); }
 });
+
+// The TURN Worker (tools/turn-worker/worker.js) run in Node with Cloudflare's TURN API faked: it answers
+// exactly the game's three origins (GitHub Pages, itch.io's html-classic and html servers) and names the
+// asking page's own origin in Access-Control-Allow-Origin, never "*" or another; anything else is 403.
+test('TURN Worker: GitHub Pages and itch.io\'s two servers get a permission with their own origin in the CORS header; other origins, a look-alike and no Origin = 403; the preflight answers the same way', async () => {
+  const { default: worker } = await import(`../tools/turn-worker/worker.js?t=${Date.now()}`);
+  const env = { TURN_KEY_ID: 'test-id', TURN_KEY_API_TOKEN: 'test-token' };
+  const real = globalThis.fetch;
+  let asked = 0;
+  globalThis.fetch = async (url) => {
+    asked++;
+    assert.match(String(url), /^https:\/\/rtc\.live\.cloudflare\.com\/v1\/turn\/keys\/test-id\/credentials\/generate$/);
+    return Response.json({ iceServers: { urls: ['stun:stun.cloudflare.com:3478', 'turn:turn.cloudflare.com:3478'], username: 'u', credential: 'c' } });
+  };
+  let ip = 0;
+  const ask = (origin, method = 'GET') => worker.fetch(new Request('https://nocturne-turn.example.workers.dev/', {
+    method, headers: { ...(origin ? { Origin: origin } : {}), 'CF-Connecting-IP': `10.0.0.${++ip}` },
+  }), env);
+  try {
+    for (const o of ['https://archigreen55-prog.github.io', 'https://html-classic.itch.zone', 'https://html.itch.zone']) {
+      const r = await ask(o);
+      assert.equal(r.status, 200, o);
+      assert.equal(r.headers.get('Access-Control-Allow-Origin'), o, o);
+      assert.equal(r.headers.get('Vary'), 'Origin');
+      assert.ok((await r.json()).iceServers, o);
+      const pre = await ask(o, 'OPTIONS');
+      assert.equal(pre.status, 204, 'preflight ' + o);
+      assert.equal(pre.headers.get('Access-Control-Allow-Origin'), o);
+    }
+    const before = asked;
+    for (const o of ['https://evil.example', 'https://itch.io', 'https://someone.itch.io', 'http://html-classic.itch.zone',
+      'https://html-classic.itch.zone.evil.example', 'https://archigreen55-prog.github.io.evil.example', 'null', '*', undefined]) {
+      const r = await ask(o);
+      assert.equal(r.status, 403, String(o));
+      assert.equal(r.headers.get('Access-Control-Allow-Origin'), null, String(o));
+      assert.equal((await ask(o, 'OPTIONS')).status, 403, 'preflight ' + o);
+    }
+    assert.equal(asked, before, 'a refused origin never reaches the TURN API');
+  } finally { globalThis.fetch = real; }
+});

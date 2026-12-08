@@ -62,4 +62,5 @@ export const SMOKE = [
   // friends
   { file: 'net', name: 'net: room code, invitation link' },
   { file: 'net', name: 'net (W8c): the TURN Worker' },
+  { file: 'itch', name: 'TURN Worker: GitHub Pages and itch.io' },
 ];
