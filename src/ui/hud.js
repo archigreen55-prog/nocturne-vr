@@ -7,7 +7,7 @@
 //   bottom     messages and the guard's lines (centre, between the joystick and the buttons)
 // The breath ring is the breath button itself (touch.js). Minimal mode keeps the eye, the microphone
 // and the clock; the rest shows for 2.5 s when it changes (alarm, goal) or while it matters (loud steps).
-import { LEVELS, micDbLine, noiseMark } from '../audio/mic.js';
+import { LEVELS, micDbLine, noiseMark, barEdges } from '../audio/mic.js';
 import { fmtTime } from './board.js';
 import { S } from '../i18n/index.js';
 import { UI } from '../style/palette.js';   // W17 S4: the palette's meanings (decision 10: no green)
@@ -191,8 +191,8 @@ export class Hud {
     const live = mic.state === 'on' && !mic.noMic;
     e.bar.classList.toggle('off', !live);
     if (live) {
-      // the boundaries in effect now (raised while the game's own sound is loud: decision §9 p. 10)
-      const pw = mic.barPos(mic.whisperEff ?? mic.whisperDb), ps = mic.barPos(mic.shoutEff ?? mic.shoutDb), pct = (v) => (v * 100).toFixed(1) + '%';
+      // fixed zones (plan 2026-12-01-mic-bar-fixed-zones); barPos maps the level onto them by the boundaries in effect now
+      const { whisper: pw, shout: ps } = barEdges(), pct = (v) => (v * 100).toFixed(1) + '%';
       this.style('zq', e.zq, 'width', pct(pw));
       this.style('zn', e.zn, 'left', pct(pw)); this.style('zn', e.zn, 'width', pct(ps - pw));
       this.style('zs', e.zs, 'left', pct(ps)); this.style('zs', e.zs, 'width', pct(1 - ps));

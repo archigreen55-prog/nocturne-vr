@@ -253,7 +253,7 @@ test('phone: minimising the page, a call (audio taken away) and focus loss pause
   await page.waitForTimeout(2200);   // past the grace period after Продовжити
   await page.evaluate(() => { document.hasFocus = () => false; window.dispatchEvent(new Event('blur')); });
   await page.waitForFunction(() => window.__game.paused, null, { timeout: 5000 });
-  assert.match(await page.textContent('#pausemenu .pm-note'), /фокус/);
+  assert.match(await page.textContent('#pausemenu .pm-note'), /^Щось відволікло \(дзвінок, сповіщення\) — гра на паузі\.$/);   // texts stage В (3420e2f): was «Гра втратила фокус…»
   const r = JSON.parse(await page.evaluate(() => window.__game.reportText()));
   assert.deepEqual(r.phone.pauses.map((p) => p.reason), ['hidden', 'audio', 'blur']);
   // the start screen is not paused by a minimised page

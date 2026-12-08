@@ -3,7 +3,7 @@
 // clock and alarm, step loudness, crouch, what you hold / room, optional FPS block (X), message
 // line and the build version.
 import * as THREE from 'three';
-import { LEVELS, micDbLine, noiseMark } from '../audio/mic.js';
+import { LEVELS, micDbLine, noiseMark, barEdges } from '../audio/mic.js';
 import { fmtTime, money } from './board.js';
 import { S } from '../i18n/index.js';
 
@@ -98,7 +98,7 @@ export class WristPanel {
       g.fillStyle = lv.color; g.font = 'bold 56px system-ui, sans-serif'; g.fillText(lv.label, 300, 88);
       // bar: zones, thresholds, level
       const x0 = 30, x1 = W - 30, y = 120, h = 36, bw = x1 - x0;
-      const pw = mic.barPos(mic.whisperDb), ps = mic.barPos(mic.shoutDb);
+      const { whisper: pw, shout: ps } = barEdges();   // fixed zones (plan 2026-12-01-mic-bar-fixed-zones)
       g.fillStyle = '#1d3446'; g.fillRect(x0, y, bw * pw, h);
       g.fillStyle = '#4a3a1f'; g.fillRect(x0 + bw * pw, y, bw * (ps - pw), h);
       g.fillStyle = '#4d1f2a'; g.fillRect(x0 + bw * ps, y, bw * (1 - ps), h);

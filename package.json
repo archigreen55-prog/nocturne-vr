@@ -4,7 +4,8 @@
   "description": "Tests only: the game itself has no build step (index.html + src/, three.js from a CDN).",
   "type": "module",
   "scripts": {
-    "test": "node tests/run.mjs"
+    "test": "node tests/run.mjs",
+    "smoke": "SMOKE=1 node tests/run.mjs"
   },
   "devDependencies": {
     "@trystero-p2p/nostr": "0.25.4",

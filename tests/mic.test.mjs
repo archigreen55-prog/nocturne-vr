@@ -116,7 +116,7 @@ test('phone mic wizard (5 steps, by finger): silence, the game\'s own sounds thr
   await fingerPressEl(page, cdp, '#calbtn');
   await page.waitForFunction(() => /^Готово/.test(document.getElementById('calstep').textContent), null, { timeout: 45000 });
   assert.equal(await page.evaluate(() => window.__game.mic.cal.bleed), -80);
-  assert.match(await page.textContent('#calstep'), /навушники/);
+  assert.match(await page.textContent('#calstep'), /Чудово: мікрофон не чує звуків гри\./);   // texts stage Б (1843dc6): was «…(навушники?)…»
   // the board at the van (tap) runs the same 5-step wizard on a phone
   await page.evaluate(() => { const g = window.__game; g.pressBoard('micpage'); g.sim(0.1); });
   assert.ok(await page.evaluate(() => window.__game.board.buttons.some((b) => b.id === 'cal' && b.label === 'Налаштувати (30 с)')), 'phone board: «Налаштувати (30 с)»');
@@ -656,5 +656,49 @@ test('scream replay (22.11 §4, coop): the host tells a guest that a guard came 
   const own = await host.page.evaluate(() => { const b = window.__game.scream.best; return b && typeof b.heard; });
   assert.equal(own, 'string', 'the host\'s own clip: the guard came');
   for (const p of [host, guest]) assert.deepEqual(p.errors, []);
+  await ctx.close();
+});
+
+test('mic bar (plan 2026-12-01): fixed zones 40/35/25 on every screen; 0 = the live floor + the display dead band; the voice boundary and the shout threshold in effect sit on the ticks; guards; the report has the floor\'s wobble', async () => {
+  const ctx = await newContext(browser);
+  const { page, errors } = await open(ctx, base);
+  const r = await page.evaluate(async () => {
+    const { barEdges } = await import('./src/audio/mic.js'), { CFG } = await import('./src/config/index.js');
+    const m = window.__game.mic, out = { edges: barEdges(), dead: CFG.mic.bar.deadBand };
+    const at = (f, w, s) => { m.nf.db = f; Object.defineProperty(m, 'whisperEff', { value: w, configurable: true }); Object.defineProperty(m, 'shoutEff', { value: s, configurable: true }); };
+    at(-60, -40, -25);
+    out.floor = m.barPos(-60); out.wobble = m.barPos(-60 + CFG.mic.bar.deadBand - 0.1); out.w = m.barPos(-40); out.s = m.barPos(-25);
+    out.top = m.barPos(-25 + CFG.mic.bar.shoutSpan); out.over = m.barPos(0); out.mid = m.barPos(-32.5); out.below = m.barPos(-100); out.nan = m.barPos(NaN);
+    const sweep = (f, w, s) => { at(f, w, s); const v = []; for (let d = -100; d <= 0; d += 0.25) v.push(m.barPos(d)); return v; };
+    const ok = (v) => v.every((x, i) => Number.isFinite(x) && x >= 0 && x <= 1 && (i === 0 || x >= v[i - 1]));
+    out.mono = ok(sweep(-60, -40, -25));
+    // the game's sound raises the boundary by 10 dB: the zones do not move, the level at the boundary is still on the tick
+    at(-60, -30, -20); out.raised = { edges: barEdges(), w: m.barPos(-30), s: m.barPos(-20) };
+    // guards: the floor over the boundary; the shout threshold within 1 dB of the boundary (or under it)
+    out.floorOver = ok(sweep(-35, -40, -25)); at(-35, -40, -25); out.floorOverW = m.barPos(-40);
+    out.tight = ok(sweep(-60, -40, -39.6)); at(-60, -40, -39.6); out.tightW = m.barPos(-40); out.tightS = m.barPos(-39);
+    out.inverted = ok(sweep(-60, -40, -45));
+    delete m.whisperEff; delete m.shoutEff;
+    return out;
+  });
+  assert.deepEqual(r.edges, { whisper: 0.4, shout: 0.75 }, 'ШЕПІТ 0–40 %, ГОЛОС 40–75 %, КРИК 75–100 %');
+  assert.equal(r.dead, 3, 'the display dead band (separate from the detection deadBand)');
+  assert.equal(r.floor, 0, 'the live floor = an empty bar');
+  assert.equal(r.wobble, 0, 'the floor\'s wobble under the dead band = still empty');
+  assert.ok(Math.abs(r.w - 0.4) < 1e-9 && Math.abs(r.s - 0.75) < 1e-9, `the boundaries on the ticks: ${r.w} ${r.s}`);
+  assert.ok(Math.abs(r.mid - 0.575) < 1e-9, `half way in ГОЛОС: ${r.mid}`);
+  assert.deepEqual([r.top, r.over, r.below, r.nan], [1, 1, 0, 0], 'capped at 100 %, 0 under the floor, no NaN');
+  assert.ok(r.mono, 'monotonic, 0..1');
+  assert.deepEqual(r.raised.edges, r.edges, 'the zones never move');
+  assert.ok(Math.abs(r.raised.w - 0.4) < 1e-9 && Math.abs(r.raised.s - 0.75) < 1e-9, 'raised boundaries still on the ticks');
+  assert.ok(r.floorOver && Math.abs(r.floorOverW - 0.4) < 1e-9, 'a floor over the boundary: a 1 dB first segment, monotonic');
+  assert.ok(r.tight && Math.abs(r.tightW - 0.4) < 1e-9 && Math.abs(r.tightS - 0.75) < 1e-9, `shoutEff − whisperEff < 1 dB = 1 dB: ${r.tightW} ${r.tightS}`);
+  assert.ok(r.inverted, 'a shout threshold under the boundary: no NaN, monotonic');
+  // the report: the live floor, its 5 s wobble, the boundaries in effect
+  await page.evaluate(() => { const m = window.__game.mic; m.floorLog = { t: [0, 1, 2], f: [-60, -57, -58], e: [-59, -52, -55] }; m.nf.db = -58; });
+  const rep = JSON.parse(await page.evaluate(() => window.__game.reportText())).mic.bar;
+  assert.deepEqual([rep.liveFloorDb, rep.deadBandDb, rep.wobble5s.floorDb, rep.wobble5s.levelDb, rep.wobble5s.levelOverFloorMaxDb], [-58, 3, 3, 7, 6], JSON.stringify(rep));
+  assert.ok(Number.isFinite(rep.whisperEffDb) && Number.isFinite(rep.shoutEffDb), JSON.stringify(rep));
+  assert.deepEqual(errors, []);
   await ctx.close();
 });

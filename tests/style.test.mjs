@@ -498,11 +498,14 @@ test('style (S4): the live scene behind the menu — a camera of its own circles
   assert.ok(n >= 2 && n <= 64, `the menu's scene: at most 30 pictures a second (${n} in 2 s; the cloud's software renderer is slower)`);
   const full = () => page.evaluate(async () => { const { G } = await import('./src/systems/state.js'); return [G.renderer.getPixelRatio(), G.quality ? G.quality.pr : Math.min(devicePixelRatio, 1.5)]; });
   { const [now, game] = await full(); assert.equal(now, game / 2, 'behind the overlay at half the resolution'); }
+  // the camera the game's scene is drawn with (main.js: renderer.render(scene, menuView(now) || camera)). Not by calling
+  // menuView() here: the game's loop calls it every frame and its 30-a-second limit answers «not now» to a call within
+  // 31 ms of the last picture, so at ~30 frames a second all 40 calls of the old check could lose (2 runs of 5 here)
   const moved = await page.evaluate(async () => {
-    const { menuView } = await import('./src/style/menuScene.js');
-    const at = async () => { for (let i = 0; i < 40; i++) { const c = menuView(performance.now()); if (c) return c !== window.__game.camera && c.position.clone(); await new Promise((r) => setTimeout(r, 20)); } return null; };
-    const a = await at(); await new Promise((r) => setTimeout(r, 1000)); const b = await at();
-    return a && b && { y: a.y, step: Math.hypot(a.x - b.x, a.z - b.z) };
+    const g = window.__game, R = g.renderer, render = R.render, seen = [];
+    R.render = function (scene, camera) { if (scene === g.scene) seen.push(camera); return render.apply(this, arguments); };
+    const at = async () => { const n = seen.length; for (let i = 0; i < 100 && seen.length === n; i++) await new Promise((r) => setTimeout(r, 20)); const c = seen[seen.length - 1]; return seen.length > n ? c !== g.camera && c.position.clone() : null; };
+    try { const a = await at(); await new Promise((r) => setTimeout(r, 1000)); const b = await at(); return a && b && { y: a.y, step: Math.hypot(a.x - b.x, a.z - b.z) }; } finally { R.render = render; }
   });
   assert.ok(moved && moved.y > 5 && moved.step > 0.1 && moved.step < 2, `a camera of its own above the house, slowly circling: ${JSON.stringify(moved)}`);
   assert.deepEqual(await page.evaluate(() => window.__game.camera.position.toArray()), cam0, 'the game\'s camera untouched');

@@ -51,12 +51,15 @@ test('the ladder (campaign v2): a new player starts at level 0 «Репетиц�
     out.firstOpen = Cm.isOpenLevel(Cm.levelOf('first')); out.current = Cm.currentLevel().n;
     // an old player: stars on 1, 2 and 4 (the old chain), none on 0 and 3
     localStorage.setItem('nocturne.stars', JSON.stringify({ first: { medium: 2 }, clock: { medium: 1 }, quiet: { medium: 1 } }));
+    localStorage.removeItem('nocturne.opened2');   // 22.11 §2.2: the old save at the first start of the new version — what the old rule left open is written down (opened2) and stays open
     out.old = Cm.levels().filter((l) => l.act === 1).map((l) => `${l.n}${Cm.isOpenLevel(l) ? 'o' : 'x'}${Cm.passed(l) ? 'p' : ''}`).join(' ');
     out.oldCurrent = Cm.currentLevel().n;
     // the mansion: a star on level 5 («Годинник»), not a count of stars
     localStorage.setItem('nocturne.stars', JSON.stringify({ rehearsal: { medium: 1 }, first: { hard: 3 }, chest: { hard: 3 }, quiet: { hard: 3 }, wardrobe: { medium: 1 } }));
+    localStorage.removeItem('nocturne.opened2');
     out.mansion4 = E.mapOpen('mansion');
     localStorage.setItem('nocturne.stars', JSON.stringify({ rehearsal: { medium: 1 }, clock: { medium: 1 } }));
+    localStorage.removeItem('nocturne.opened2');
     out.mansion5 = E.mapOpen('mansion');
     return out;
   });
@@ -131,14 +134,23 @@ test('mechanics one level at a time (campaign v2): no cans before 3, Шафни�
 
 test('the rehearsal: Petrovych sits down in his armchair and stays; the clock stands («Годинник стоїть»); two items in the van = the goal, one star, no bonus; the result: «Ще раз» and «Далі: рівень 1», which starts level 1', async () => {
   const { ctx, page, errors } = await camp();
-  const r = await page.evaluate(async () => {
-    const g = window.__game, out = {}, { G } = await import('./src/systems/state.js'), { board } = await import('./src/systems/board.js');
+  const r0 = await page.evaluate(async () => {
+    const g = window.__game, out = {};
     g.newRound(); g.playing = true;
     g.sim(40, 1 / 30);                                  // he walks to the armchair
     out.sitting = g.patrol.sitting;
     out.goal = g.goalText(g.contract, g.loot.items);
     g.player.teleport(0, 2, 0); g.sim(0.5);             // away from the van: the round begins
     out.phase = g.round.phase; out.flash = g.flashText;
+    return out;
+  });
+  // a flat screen (this PC) is told by the banner «ПІШЛИ!» — «Репетиція: час не йде»; the flash of it is the headset's
+  // alone (texts stage В, 3420e2f: «the headset alone gets the flash (the flat screens have the banner)»). The banner
+  // comes with the next drawn frame (systems/goBanner.js runs after the frame, not in g.sim).
+  await page.waitForFunction(() => { const e = document.getElementById('gobanner'); return e && e.classList.contains('on'); }, null, { timeout: 8000 });
+  r0.banner = await page.evaluate(() => { const e = document.getElementById('gobanner'); return [e.querySelector('b').textContent, e.querySelector('span').textContent]; });
+  const r = await page.evaluate(async (out) => {
+    const g = window.__game, { G } = await import('./src/systems/state.js'), { board } = await import('./src/systems/board.js');
     g.sim(20, 1 / 30);
     out.t = g.round.t; out.clock = Math.round(g.round.clock); out.time = g.CFG.round.time;
     out.stillSitting = g.patrol.sitting;
@@ -158,11 +170,12 @@ test('the rehearsal: Petrovych sits down in his armchair and stays; the clock st
     g.pressBoard('nextlvl'); g.sim(0.2);
     out.next = { contract: g.contract.id, phase: g.round.phase };
     return out;
-  });
+  }, r0);
   assert.equal(r.sitting, true, 'in the armchair');
   assert.equal(r.goal, 'винеси 2 будь-які речі');
   assert.equal(r.phase, 'heist');
-  assert.equal(r.flash, 'Репетиція: час не йде');
+  assert.deepEqual(r.banner, ['ПІШЛИ!', 'Репетиція: час не йде'], 'the flat screen\'s banner says the clock stands');
+  assert.notEqual(r.flash, 'Репетиція: час не йде', 'not the flash too: on a flat screen it is said once, by the banner');
   assert.equal(r.t, 0, 'the clock does not run');
   assert.equal(r.clock, r.time);
   assert.equal(r.stillSitting, true, 'he stays in the chair');

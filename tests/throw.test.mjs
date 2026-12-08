@@ -367,7 +367,7 @@ test('VR (IWER Quest 3): grip a can, swing the hand forward and let go — it fl
   const thrown = await page.evaluate(async () => {
     const g = window.__game, it = g.loot.items.find((i) => i.id === 'can1'), c = window.__xrDevice.controllers.right;
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const table = it.mesh.position.clone();   // where it stood: the distance flown is from here (plan 2026-11-19: it now stops at the south wall, 2.3 m away, instead of passing through it)
+    const table = it.mesh.position.clone();   // where it stood: the distance flown is from here (plan 2026-11-19: it now stops at the south wall, 2.2 m away, instead of passing through it)
     const local = g.player.rig.worldToLocal(it.mesh.getWorldPosition(new g.THREE.Vector3()).add(new g.THREE.Vector3(0, 0.06, 0)));
     c.position.set(local.x, local.y, local.z); await wait(300);
     c.updateButtonValue('squeeze', 1); await wait(300);
@@ -378,10 +378,18 @@ test('VR (IWER Quest 3): grip a can, swing the hand forward and let go — it fl
     c.position.set(local.x, local.y + 0.2, local.z + 0.4); await frame(); await frame();   // wind up, back
     c.position.set(local.x, local.y + 0.3, local.z - 0.2); c.updateButtonValue('squeeze', 0); await frame();   // the hand flies forward and opens
     const handV = g.hands.h.right.vel.length();
-    await frame();
-    const v = it.vel.length(), from = table;
-    for (let i = 0; i < 40 && it.state !== 'rest'; i++) await wait(150);   // the emulator's frames are slow on a busy machine: until it lands (6 s at most)
-    return { held, v: +v.toFixed(2), handV: +handV.toFixed(2), thrown: it.thrown, dist: +Math.hypot(it.mesh.position.x - from.x, it.mesh.position.z - from.z).toFixed(2), state: it.state };
+    // how far it got: its farthest point from the table, looked at every XR frame. Not where it lies at the end: it
+    // hits the south wall 2.2 m away and bounces back at 0.4 of its speed (loot/items.js fallStep), so the faster the
+    // throw (the emulator's one-frame swing is capped at CFG.throw.maxSpeed, 9 m/s), the nearer the table it ends
+    // (0.6–1.1 m) — that end point was this test's old measure, and it failed for a good throw
+    const away = () => Math.hypot(it.mesh.position.x - table.x, it.mesh.position.z - table.z);
+    let far = away();
+    await frame(); far = Math.max(far, away());
+    const v = it.vel.length();
+    for (const t0 = performance.now(); it.state !== 'rest' && performance.now() - t0 < 6000;) { await frame(); far = Math.max(far, away()); }   // until it lands (6 s at most: the emulator's frames are slow on a busy machine)
+    const p = it.mesh.position;
+    return { held, v: +v.toFixed(2), handV: +handV.toFixed(2), thrown: it.thrown, far: +far.toFixed(2), dist: +away().toFixed(2), state: it.state,
+      inside: !g.level.wallBlocked(table.x, table.z, p.x, p.z, 0) };   // it lies on the table's side of that wall (plan 2026-11-19: it stops at the wall instead of passing through)
   });
   // the trigger at the radio
   const radio = await page.evaluate(async () => {
@@ -396,7 +404,9 @@ test('VR (IWER Quest 3): grip a can, swing the hand forward and let go — it fl
   assert.deepEqual(thrown.held, ['can1'], `grabbed: ${JSON.stringify(thrown)}`);
   assert.equal(thrown.thrown, true, `a throw: ${JSON.stringify(thrown)}`);
   assert.ok(thrown.v > 2.5, `it left the hand fast: ${JSON.stringify(thrown)}`);
-  assert.ok(thrown.dist > 0.8, `it flew: ${JSON.stringify(thrown)}`);
+  assert.ok(thrown.far > 1.5, `it flew (to the south wall, 2.2 m from the table): ${JSON.stringify(thrown)}`);
+  assert.equal(thrown.state, 'rest', `it landed: ${JSON.stringify(thrown)}`);
+  assert.ok(thrown.inside, `it did not pass through the south wall: ${JSON.stringify(thrown)}`);
   assert.deepEqual(radio, { on: true, phase: 'heist' }, 'the trigger at the radio switches it on');
   assert.deepEqual(errors, []);
   await page.evaluate(() => window.__game.renderer.xr.getSession().end());

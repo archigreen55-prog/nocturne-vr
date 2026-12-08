@@ -247,9 +247,27 @@ test('guard: the guard\'s phone by finger (Pixel landscape) — grey «Викл�
   await run(pages, 1);
   const b2 = await G(guest.page, () => { const b = document.querySelector('#touch .act'); return { t: b.textContent, off: b.classList.contains('off') }; });
   assert.deepEqual(b2, { t: 'Схопити', off: false });
+  // the host catches with its own guard, which stands where the guest's messages put it (patrol.js manualStep): tap once the
+  // host has it there (as a real guard who walked up to the thief). On GitHub the tap sent «central» while the button said
+  // «Схопити» right before and after it (tests/quarantine.mjs, GitHub only). What each side saw is in the message
+  const guardAt = () => host.page.evaluate(() => { const g = window.__game, P = g.patrol, p = g.player.head, s = g.net.state(); return { x: +P.x.toFixed(2), z: +P.z.toFixed(2), missed: P.missed || 0, armed: !!P.manualArmed, thief: [+p.x.toFixed(2), +p.z.toFixed(2)], paused: g.paused, intents: s.stats.intents, alarm: !!g.alert.full }; });
+  const guestSide = () => G(guest.page, async () => { const g = window.__game, { guardButton } = await import('./src/systems/humanGuard.js'), r = g.net.state().remotes[0] || {}, b = document.querySelector('#touch .act');
+    return { button: guardButton(), shown: b && b.textContent, host: { x: r.x, z: r.z, drawn: r.drawn, lost: r.lost }, me: { x: +g.player.head.x.toFixed(2), z: +g.player.head.z.toFixed(2), yaw: +g.player.yaw.toFixed(2) }, flash: g.flashText, paused: g.paused, sent: window.__sent, under: window.__under }; });
+  await until([guest.page, host.page], () => { const P = window.__game.patrol; return Math.hypot(P.x + 4, P.z - 2.3) < 0.3; }, null, 10);
+  await G(guest.page, async () => {   // what the guest asks the host for (a record only: the call goes on as before)
+    const { G: S } = await import('./src/systems/state.js'), send = S.netIntent;
+    window.__sent = []; S.netIntent = (a, d) => {   // with what the guest had at that moment: its picture of the others (lost, drawn, where, ms since heard)
+      const P = S.player, rs = S.netRemotes ? S.netRemotes() : [];
+      window.__sent.push({ a, rs: rs.map((r) => [r.lost, r.group.visible, +r.head.x.toFixed(2), +r.head.z.toFixed(2), Math.round(performance.now() - r.lastHeard)]), me: [+P.head.x.toFixed(2), +P.head.z.toFixed(2), +P.yaw.toFixed(2)] });
+      return send(a, d);
+    };
+    const b = document.querySelector('#touch .act').getBoundingClientRect(), at = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    window.__under = at ? `${at.tagName.toLowerCase()}${at.id ? '#' + at.id : ''}.${[...at.classList].join('.')}` : null;
+  });
+  const pre = { host: await guardAt(), guest: await guestSide() };
   await tapAct();
   const benched = await until([guest.page, host.page], async () => { const { G: S } = await import('./src/systems/state.js'); return S.benchT > 0; }, null, 4);   // the intent reaches the host in real time
-  assert.equal(benched, true, 'caught by finger');
+  assert.equal(benched, true, `caught by finger (before the tap, after it): ${JSON.stringify({ pre, after: { host: await guardAt(), guest: await guestSide() } })}`);
   assert.deepEqual(host.errors, []);
   assert.deepEqual(guest.errors, []);
   await ctx.close();
@@ -276,10 +294,13 @@ test('guard: the guard\'s phone by finger (Pixel landscape) — grey «Викл�
   await vg.page.waitForFunction(() => window.__game.inVR, null, { timeout: 10000 });
   await vh.page.evaluate(() => { window.__game.playing = true; window.__game.player.teleport(-4, 1.6, 0); });
   await wait(vg.page, 800);
+  // the headset's buttons are read in its frames (slow here: two pages draw in software, the guest in stereo): the press is held,
+  // and let go, for two of them too, not only for the milliseconds — on GitHub's machines 300 ms passed with no frame at all
+  const xrFrames = (n) => vg.page.evaluate((n) => new Promise((r) => { const s = window.__game.renderer.xr.getSession(); let k = 0; const f = () => (++k >= n ? r() : s.requestAnimationFrame(f)); s.requestAnimationFrame(f); }), n);
   await vg.page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('a-button', 1));
-  await wait(vg.page, 300);
+  await wait(vg.page, 300); await xrFrames(2);
   await vg.page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('a-button', 0));
-  await wait(vg.page, 200);
+  await wait(vg.page, 200); await xrFrames(2);
   assert.equal(await vg.page.evaluate(() => window.__game.flashText), 'Спершу треба когось побачити', 'A is the guard\'s button in VR');
   await vg.page.evaluate(() => window.__game.renderer.xr.getSession().end());
   assert.deepEqual(vh.errors, []);

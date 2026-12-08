@@ -5,6 +5,7 @@
 import { allSettings, PREVIEW } from '../settings.js';
 import { bindPress } from '../ui/press.js';
 import { S } from '../i18n/index.js';
+import { CFG } from '../config/index.js';
 
 const RING = 7200;          // frame times kept (~60 s at 120 Hz)
 const MINUTES = 30;         // per-minute FPS kept
@@ -80,6 +81,10 @@ function micInfo(mic) {
   r.street = { floorDb: +mic.floorDb.toFixed(1), ownFloorDb: +mic.own.floor.toFixed(1), raisedByDb: +mic.noiseRaise.toFixed(1), wantedDb: +mic.noiseWanted.toFixed(1),
     noise: mic.noise || 'quiet', voiceOverDb: +mic.voiceOver.toFixed(1), shoutOverDb: +mic.shoutOver.toFixed(1), pulse: !!mic.pulse, overFloorDb: +mic.overFloor.toFixed(1),
     rawDb: +mic.rawDb.toFixed(1), bandDb: +mic.db.toFixed(1), stale: !!mic.stale };
+  // the level bar (plan 2026-12-01-mic-bar-fixed-zones): what its 0 and its two ticks stand on now, and how much the
+  // live floor and the level wobbled over the last 5 s — to tune CFG.mic.bar.deadBand from a real test
+  r.bar = { liveFloorDb: +mic.nf.db.toFixed(1), deadBandDb: CFG.mic.bar.deadBand, whisperEffDb: +mic.whisperEff.toFixed(1), shoutEffDb: +mic.shoutEff.toFixed(1),
+    wobble5s: mic.floorWobble, pos: +mic.barPos(mic.env).toFixed(3) };
   // phone (T3): the game's sound in the microphone, what the game did with the microphone
   if (mic.gameDbFn) {
     r.game = { bleedDb: mic.bleedDb, measured: mic.bleedMeasured, busDb: +mic.gameDb.toFixed(1), raisedByDb: +mic.masking.toFixed(1), whisperNow: +mic.whisperEff.toFixed(1), shoutNow: +mic.shoutEff.toFixed(1) };
