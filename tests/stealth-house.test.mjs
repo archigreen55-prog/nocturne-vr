@@ -84,6 +84,10 @@ test('back window (PC): one window in the dacha\'s back wall; T opens it with a 
   const { page, errors } = await open(ctx, dacha);
   const info = await page.evaluate(() => {
     const g = window.__game, L = g.level, w = L.doors.filter((d) => d.window);
+    // the guard stands still: the game runs on in real time between the steps below (longer on a slower machine), and a
+    // guard that walks up and catches you ends a climb (backWindow.js: caughtT) — once on GitHub's machines the small item's
+    // climb stopped at the sill. His own part at the end moves him by hand (openDoors), not by his update
+    for (const p of g.guards) p.update = () => null;
     g.playing = true; g.sim(0.1);
     window.__heard = []; g.noise.on((e) => window.__heard.push({ kind: e.kind, r: +e.radius.toFixed(2), x: +e.x.toFixed(1), z: +e.z.toFixed(1) }));
     return { windows: w.map((d) => [+d.cx.toFixed(2), +d.cz.toFixed(2), +d.y0.toFixed(2), d.locked, d.open]), doors: L.doors.length, room: L.roomAt(4, -13.3), behind: L.roomAt(4, -14.6) };
@@ -161,7 +165,7 @@ test('back window (PC): one window in the dacha\'s back wall; T opens it with a 
     return it.id;
   });
   await page.keyboard.press('KeyE'); await settle(page);
-  const smallR = await page.evaluate(() => ({ z: +window.__game.player.head.z.toFixed(2), held: window.__game.hands.desk && window.__game.hands.desk.id }));
+  const smallR = await page.evaluate(() => ({ z: +window.__game.player.head.z.toFixed(2), held: window.__game.hands.desk && window.__game.hands.desk.id, caughtT: window.__game.caughtT, phase: window.__game.round.phase }));
   assert.ok(smallR.z < -14.4, `with a small item you climb out: ${JSON.stringify(smallR)}`);
   assert.equal(smallR.held, small, 'the small item went along');
 

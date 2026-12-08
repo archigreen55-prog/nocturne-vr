@@ -3,6 +3,7 @@
 // only a soft plop near the house. (The microphone rule and the bus levels are in yard-stage1.test.mjs.)
 import assert from 'node:assert/strict';
 import { newContext } from './harness.mjs';
+import { installBusMeter } from './busMeter.mjs';
 import { browser, open, test, base } from './runner.mjs';
 
 test('puddle: a walking and a running splash reach the guard anywhere in the living room from EVERY puddle (the guard hears it and goes to look); a creeping one does not reach the far rooms', async () => {
@@ -51,6 +52,7 @@ test('puddle: a walking and a running splash reach the guard anywhere in the liv
 
 test('crickets: two of them (near and far) in the yard; each sings one of 5 different songs (never the same twice in a row; clicks in chirps, a soft start and fade), pauses of 5–25 s, its own pitch; quiet; off by the config switch', async () => {
   const ctx = await newContext(browser);
+  await ctx.addInitScript(installBusMeter);
   const { page, errors } = await open(ctx, base + '?map=dacha');
   const r = await page.evaluate(async () => {
     const P = await import('./src/audio/placeSfx.js'), A = await import('./src/audio/audio.js'), { zoneOf } = await import('./src/systems/placeSound.js'), g = window.__game, CS = g.CFG.placeSound.crickets;
@@ -76,14 +78,18 @@ test('crickets: two of them (near and far) in the yard; each sings one of 5 diff
       return { f, songs, pitch: zc / 2 / 0.05, bouts: bouts.map((b) => b[b.length - 1] - b[0]), pauses: bouts.slice(1).map((b, i) => b[0] - bouts[i][bouts[i].length - 1]),
         clicksPerChirp: chirps.map((c) => c.length), gapMs: chirps.filter((c) => c.length > 2).map((c) => 1000 * (c[c.length - 1] - c[0]) / (c.length - 1)), soft, peak: top };
     };
-    out.runs = []; for (let i = 0; i < 2; i++) out.runs.push(analyse(await render()));
+    // the renders draw from a seeded Math.random: with a fresh random draw ~1 in 13 pairs had only 2 songs longer than 2 s (they decide
+    // the «soft start and fade» check below; 3 of 40 seeds measured), so the test failed by luck
+    const rnd = Math.random; let s = 1;
+    Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    out.runs = []; try { for (let i = 0; i < 2; i++) out.runs.push(analyse(await render())); } finally { Math.random = rnd; }
     // the bus: the crickets alone, the loudest bit against the patrol's step (the rule: far under it)
     const C = g.CFG.placeSound; for (const z of ['yard', 'lane']) { C.ambience.wind[z] = 0; C.ambience.traffic[z] = 0; }
     A.unlockAudio(); await new Promise((x) => setTimeout(x, 300));
-    const lvl = async (fn, ms) => { fn(); let m = -100; const t0 = performance.now(); while (performance.now() - t0 < ms) { m = Math.max(m, A.gameBusDb()); await new Promise((x) => setTimeout(x, 8)); } return m; };
+    const lvl = async (fn, ms) => (await window.__busMeter.measure(fn, ms)).peak;   // on the audio thread (tests/busMeter.mjs)
     out.step = await lvl(() => A.playStep(new A.Voice3D(1, false), 1), 400);
     const amb = new P.PlaceAmbience(); amb.update(0.1, 'yard', true); await new Promise((x) => setTimeout(x, 3000));
-    out.song = await (async () => { let m = -100; const t0 = performance.now(); while (performance.now() - t0 < 14000) { amb.update(0.05, 'yard', true); m = Math.max(m, A.gameBusDb()); await new Promise((x) => setTimeout(x, 8)); } return m; })();   // update() is the game's 10 Hz tick: it schedules the bouts
+    out.song = await lvl(async () => { const t0 = performance.now(); while (performance.now() - t0 < 14000) { amb.update(0.05, 'yard', true); await new Promise((x) => setTimeout(x, 8)); } }, 0);   // update() is the game's 10 Hz tick: it schedules the bouts
     out.gain = amb.gains().crickets; out.voices = amb.layers.crickets.cr.length;
     amb.update(0.1, 'yard', false); await new Promise((x) => setTimeout(x, 3500));
     // switched off in the config: no crickets at all

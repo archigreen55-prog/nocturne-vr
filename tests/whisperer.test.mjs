@@ -152,19 +152,25 @@ test('Шепотун on the phone and in VR (IWER Quest 3): a whisper by the fir
   await v.page.click('#vrbutton');
   await v.page.waitForFunction(() => window.__game.inVR, null, { timeout: 10000 });
   await fakeMic(v.page);
-  // in VR the head follows the headset's frames: teleport, then whisper in real time
-  await v.page.evaluate(async (H) => { eval(H); const { g, park } = window.__w; window.__wi = (await import('./src/audio/whisperSfx.js')).whisperInfo; park(g.patrol, -6, -2.5); g.player.teleport(1.5, -11.3, 0); }, H);
+  // in VR the head follows the headset's frames: teleport, then whisper in real time. The waits count the game's
+  // time, not the wall's: a frame moves the game by 0.1 s at most and the headset draws two eyes, so on a slow
+  // machine (GitHub's) 21 s on the wall were less than the ~5 s of game time a whisper (2 s to the dust) and its
+  // echo (3 s after it) take (here it failed the same way with SLOW_FRAMES=500)
+  const T0 = Date.now(), simT = () => v.page.evaluate(() => window.__game.simT);
+  const s0 = await v.page.evaluate(async (H) => { eval(H); const { g, park } = window.__w; window.__wi = (await import('./src/audio/whisperSfx.js')).whisperInfo; park(g.patrol, -6, -2.5); g.player.teleport(1.5, -11.3, 0); return g.simT; }, H);
   await v.page.waitForTimeout(800);
-  // whisper until the grate answers with dust (its telegraph), at most 6 s: the headset's frames come at
-  // their own pace, a fixed 1.2 s was sometimes too short to be heard
-  await v.page.evaluate(() => { window.__db = -48; });
-  await v.page.waitForFunction(() => { const d = window.__game.scene.getObjectByName('whisperer dust'); return d && d.visible; }, null, { timeout: 6000, polling: 50 }).catch(() => {});
-  await v.page.evaluate(() => { window.__db = -62; });
-  await v.page.waitForFunction(() => window.__wi.count > 0, null, { timeout: 15000, polling: 200 }).catch(() => {});
+  await v.page.waitForFunction((s0) => window.__game.simT - s0 >= 0.5, s0, { timeout: 60000 });   // at least 5 frames since the teleport
+  // whisper until the grate answers with dust (its telegraph), at most 6 s of the game's time
+  const s1 = await v.page.evaluate(() => { window.__db = -48; return window.__game.simT; });
+  await v.page.waitForFunction((s1) => { const g = window.__game, d = g.scene.getObjectByName('whisperer dust'); return (d && d.visible) || g.simT - s1 > 6; }, s1, { timeout: 120000, polling: 50 }).catch(() => {});
+  const s2 = await v.page.evaluate(() => { window.__db = -62; return window.__game.simT; });
+  // the echo: due 3 s of the game's time after the whisper; at most 15 s
+  await v.page.waitForFunction((s2) => window.__wi.count > 0 || window.__game.simT - s2 > 15, s2, { timeout: 180000, polling: 200 }).catch(() => {});
   const vr = await v.page.evaluate(async () => ({ echoes: (await import('./src/audio/whisperSfx.js')).whisperInfo.count, card: (await import('./src/game/story.js')).hasMet('whisperer') }));
-  dbg({ phone, vr });
+  const took = { whisper: +(s2 - s1).toFixed(1), after: +((await simT()) - s2).toFixed(1), wall: +((Date.now() - T0) / 1000).toFixed(1) };
+  dbg({ phone, vr, took });
   assert.deepEqual(phone, { echoes: 1, card: true });
-  assert.deepEqual(vr, { echoes: 1, card: true });
+  assert.deepEqual(vr, { echoes: 1, card: true }, `VR (s of the game's time the whisper lasted, after it; s on the wall): ${JSON.stringify(took)}`);
   assert.deepEqual(v.errors, []);
   await vctx.close();
 });

@@ -24,7 +24,7 @@ test('phone quality: presets (pixel ratio, MSAA note, far lamps off on low), aut
   // "low" (no MSAA) says it takes effect after a reload, and "high" does not need one
   await page.evaluate(() => { const s = document.getElementById('quality'); s.value = 'low'; s.dispatchEvent(new Event('change')); });
   assert.equal(await page.evaluate(() => window.__game.quality.needsReload), true);
-  assert.match(await page.textContent('#qualitynote'), /після перезавантаження/);
+  assert.match(await page.textContent('#qualitynote'), /^Повністю зміниться після перезапуску гри\.$/);   // texts stage В (3420e2f): was «…після перезавантаження сторінки»
   await page.evaluate(() => { const s = document.getElementById('quality'); s.value = 'high'; s.dispatchEvent(new Event('change')); });
   q = await page.evaluate(() => window.__game.quality.state());
   assert.equal(q.preset, 'high'); assert.equal(q.pixelRatio, Math.min(1.5, devices['Pixel 7 landscape'].deviceScaleFactor));

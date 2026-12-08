@@ -186,7 +186,13 @@ test('phone: the board by the crosshair: aim at a board button -> «Натисн
 });
 
 test('phone gyroscope (option): off by default; on from the menu (a tap); turning the phone turns the view, the side of landscape flips it; iPhone without permission says so', async () => {
-  const { ctx, page, errors, cdp } = await playPhone();
+  // an Android phone lets a page read its motion sensors. Newer Chromium has DeviceMotionEvent.requestPermission() too, and a
+  // headless one with no permission given answers «prompt» (no one to ask), which the game takes as «no» (src/input/gyro.js):
+  // the gyroscope stayed off and the test failed here at «on from the menu» — so this phone has the permission, as a real one
+  const { ctx, page, errors, cdp } = await playPhone({ ...LAND, permissions: [...LAND.permissions, 'accelerometer', 'gyroscope'] });
+  // the menu one page at a time, as a player sees it: the tests' long card (body.pages-all, every page at once) hides every
+  // «←» (style/menu.css), and the settings page's «←» is pressed below (as net T4c does)
+  await page.evaluate(() => document.body.classList.remove('pages-all'));
   assert.equal(await page.evaluate(() => window.__game.gyro.on), false);
   await fingerPressEl(page, cdp, '#touch .pause');
   await page.waitForFunction(() => window.__game.paused);

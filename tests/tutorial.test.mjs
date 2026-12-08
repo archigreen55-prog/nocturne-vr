@@ -5,11 +5,18 @@ import { newContext } from './harness.mjs';
 import { browser, base, UA, open, test, frames, playPhone, standFacing, fingerPressEl, keepFor, pm } from './runner.mjs';
 
 const tut = (page) => page.evaluate(() => ({ ...window.__game.tutorial.state(), text: document.getElementById('tutorial') && document.getElementById('tutorial').innerText }));
-// (game time is slow here: software rendering; a hint stays 6 s of game time before the next one)
-const waitTut = (page, fn, arg, timeout = 45000) => page.waitForFunction(([src, a]) => {
-  const el = document.getElementById('tutorial'), s = { ...window.__game.tutorial.state(), text: el ? el.innerText : '' };
-  return new Function('s', 'a', `return (${src})(s, a)`)(s, a);
-}, [fn.toString(), arg], { timeout, polling: 50 });
+// A hint stays 6 s of the game's time before the next one, and the game runs slower than the wall (software rendering; a
+// frame moves it by 0.1 s at most): on GitHub's machines this test took 2–3 times as long as here, and 45 s on the wall ran
+// out. The wait counts the game's time (30 s of it; the wall only as a fuse) and says where the tutorial stood
+const waitTut = async (page, fn, arg, gameS = 30) => {
+  const s0 = await page.evaluate(() => window.__game.simT);
+  const r = await page.waitForFunction(([src, a, s0, gameS]) => {
+    const el = document.getElementById('tutorial'), s = { ...window.__game.tutorial.state(), text: el ? el.innerText : '' };
+    return new Function('s', 'a', `return (${src})(s, a)`)(s, a) || (window.__game.simT - s0 > gameS ? 'late' : false);
+  }, [fn.toString(), arg, s0, gameS], { timeout: 240000, polling: 50 });
+  if (await r.jsonValue() === 'late') throw new Error(`the tutorial is not there after ${gameS} s of the game's time: ${fn} — ${JSON.stringify(await tut(page))}`);
+  return r;
+};
 // a point 2 m from where the player stands, still near the van (the clock does not start)
 // the bubble keeps off the crosshair (the screen centre) and the action buttons
 async function clearOfControls(page) {

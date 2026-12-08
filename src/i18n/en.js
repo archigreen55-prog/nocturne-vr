@@ -1044,11 +1044,11 @@ export default {
     },
   },
   // ---------- crew ----------
-  // Names, for the owner to approve: Зоя Петрівна = Zoya Petrivna, Фрол = Frol, Рита Фортель = Rita Fortel,
-  // Назар Тихий = Nazar Tykhyi; the guards Petrovych, Valera, Zhora; Шафник = Wardrobnik, Шепотун = the Whisperer.
+  // Names (approved by the owner): Зоя Петрівна = Zoya Petrivna, Фрол = Frol, Рита Фортель = Rita Trickett,
+  // Назар Тихий = Nazar the Quiet; the guards Petrovych, Valera, Zhora; Шафник = Wardrobnik, Шепотун = the Whisperer.
   crew: {
     names: { zoya: 'Zoya', frol: 'Frol', rita: 'Rita', nazar: 'Nazar' },
-    full: { zoya: 'Zoya Petrivna', frol: 'Frol', rita: 'Rita Fortel', nazar: 'Nazar Tykhyi' },
+    full: { zoya: 'Zoya Petrivna', frol: 'Frol', rita: 'Rita Trickett', nazar: 'Nazar the Quiet' },
     lines: {
       zoya: {
         start: 'Shhh. The guard’s in the kitchen. Kettle.',
@@ -1631,6 +1631,13 @@ export default {
   },
   coop2: {
     heardBy: (guard) => `${guard} heard this shout`,
+    thieves: (n) => `${n} thieves`,
+    goalFor: (n, sum) => `Goal: ${sum} (${n} thieves)`,   // the room and the board: the goal for n thieves (n = 2..4)
+    guestLocked: (n) => `🔒 You haven’t unlocked this level yet. The stars and money are still yours; in solo it opens after level ${n}.`,
+    soloAfter: (n) => `Counted. In solo: after ★ on level ${n}`,
+    withFriends: 'with friends',   // the level map: “★★ with friends · 🔒 after level 4”
+    afterLevel: (n) => `🔒 after level ${n}`,
+    lootShare: (team, me) => `Crew: ${team} · counts for you: ${me}`,   // a co-op round's result: the crew's loot, and what goes into your own records
   },
   // the crew's van (src/world/vans.js draws the letters from shapes: only the letters it has)
   van: {

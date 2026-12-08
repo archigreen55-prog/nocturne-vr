@@ -319,8 +319,9 @@ test('phone: the joystick forward past its circle = running (after 0.15 s); insi
   await lift(page, cdp);
   assert.equal((await page.evaluate(joyState)).run, false, 'finger lifted: stops');
   assert.equal(await page.evaluate(() => window.__game.feedback.last && window.__game.feedback.last.name), 'run', 'a vibration / flash when running starts');
-  // the 🔒: auto-run
-  await page.evaluate(() => { window.__game.run.left = 5; });
+  // the 🔒: auto-run. Back to the start first: there are ~5 m of room in front of it, and the runs above use up 3–5 m of
+  // them (how much depends on how much game time each wait above took), so the check below began at the wall
+  await page.evaluate(() => { window.__game.player.teleport(0, 2, Math.PI / 2); window.__game.run.left = 5; });
   const onLock = await finger(page, cdp, x0, y0, [...up(90), [0, -120], [0, -130]], 400);
   assert.equal(onLock.locked, true, 'the finger rests on the 🔒: locked');
   await lift(page, cdp);
@@ -329,7 +330,7 @@ test('phone: the joystick forward past its circle = running (after 0.15 s); insi
   const p0 = await page.evaluate(() => ({ x: window.__game.player.head.x, z: window.__game.player.head.z }));
   await keepFor(page, 500);
   const p1 = await page.evaluate(() => ({ x: window.__game.player.head.x, z: window.__game.player.head.z }));
-  assert.ok(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 0.8, 'runs on with no finger');
+  assert.ok(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 0.8, `runs on with no finger: ${JSON.stringify({ p0, p1 })}`);
   // a touch on the joystick side unlocks
   await tp(cdp, 'touchStart', [{ x: 120, y: 300 }]); await frames(page); await lift(page, cdp);
   const off = await page.evaluate(joyState);
