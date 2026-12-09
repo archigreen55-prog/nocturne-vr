@@ -1644,6 +1644,14 @@ export default {
     sign: 'MOVERS',
     crew: 'Frol & Co',
   },
+  // the game inside another page's frame (itch.io, src/platform/embed.js): both the page and the browser decide on the microphone
+  embed: {
+    note: 'The game is open inside a web page (itch.io). If the microphone won’t turn on, open the game in its own tab: there the browser asks as usual.',
+    blocked: 'The browser didn’t give the microphone to the game inside this page. Open the game in its own tab (link below) and allow the microphone there. Or play without the microphone (the checkbox).',
+    open: 'Open the game in its own tab ↗',
+    notSaved: 'Progress isn’t being saved: the browser won’t give storage to the game inside this page. Open the game in its own tab (link at the bottom of the menu).',
+    iosSave: 'On iPhone, Safari may erase the progress of a game inside a page once you close it. To keep it: play in its own tab (link at the bottom of the menu) or save the code: menu → “Move progress”.',
+  },
   // ---------- the language (settings) and the page before the game's modules load (index.html) ----------
   lang: {
     names: { uk: 'Українська', en: 'English' },
