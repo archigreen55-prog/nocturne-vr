@@ -10,12 +10,15 @@
 //
 // window.__trailer: { shot, ready, error, list(), prepare() -> { frames, fromMs }, frame(i) (await it: the sound renders
 // up to the frame), finish() -> facts }
-// The shots themselves: src/debug/trailerShots.js.
+// The shots themselves: src/debug/trailerShots.js; the security-camera ones: src/debug/trailerCctvShots.js (trailerCctv.js).
 import { G, $ } from '../systems/state.js';
 import { Hud } from '../ui/hud.js';
 import { brightnessStep, brightnessState } from '../systems/brightness.js';
 import { TRAILER_CAPTURE, TRAILER_FPS } from './trailerClock.js';
-import { SHOTS } from './trailerShots.js';
+import { SHOTS as FIRST } from './trailerShots.js';
+import { CCTV_SHOTS } from './trailerCctvShots.js';
+
+const SHOTS = [...FIRST, ...CCTV_SHOTS];
 
 const q = new URLSearchParams(location.search);
 
@@ -88,7 +91,7 @@ body.trailer-micfocus #hud .micdb { display: block; font-size: 17px; }
 `;
 function setHud(mode, shot) {
   const B = document.body.classList;
-  B.toggle('trailer-tall', innerHeight > innerWidth);
+  B.toggle('trailer-tall', innerHeight > innerWidth && !shot.cctv);   // a security-camera shot lays its HUD out itself (trailerCctv.js)
   B.toggle('trailer-noclock', (shot.hide || []).includes('clock'));
   B.toggle('trailer-micfocus', shot.focus === 'mic');
   B.toggle('trailer-off', mode === 'off');
@@ -114,6 +117,7 @@ function api(shot) {
   const T = {
     g, G, shot, fps: TRAILER_FPS,
     cam: null,        // null = the game's camera (the player's eyes); else { pos, look, fov?, roll? } in the world
+    cctv: null,       // a security-camera shot's cameras (src/debug/trailerCctv.js Cctv): they draw the frame instead
     get tall() { return innerHeight > innerWidth; },   // a vertical frame (9:16): a free camera frames it its own way
     db: -62,          // what the microphone hears (dB): -62 = silence; the game's own levels decide ШЕПІТ / ГОЛОС / КРИК
     facts: {},        // what the shot saw happen (finish(): the capture's report and the smoke test check it)
@@ -192,6 +196,7 @@ function hookCamera(T) {
     try { return frame(scene, camera); } finally { b.mesh.visible = true; }
   };
   const frame = (scene, camera) => {
+    if (T.cctv && camera === G.camera) return T.cctv.draw(draw, scene);   // a security-camera shot: its cameras, its look (trailerCctv.js)
     if (T.cam && camera === G.camera) {
       const P = T.cam.pos, L = T.cam.look, fov = T.cam.fov || G.camera.fov;
       // offsetX / offsetY: the picture moved left / up by this share of the frame's width / height (a shifted lens, no tilt)

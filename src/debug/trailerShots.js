@@ -26,7 +26,7 @@ import { clipLoudness } from '../audio/scream.js';
 import { audioContext } from '../audio/audio.js';
 
 // the player's eyes turn toward the next of the way's points (gain: how much of the turn a frame), and walk there
-function steer(T, way, gain, pitch) {
+export function steer(T, way, gain, pitch) {
   const P = T.G.player.head;
   while (way.length > 1 && Math.hypot(way[0][0] - P.x, way[0][1] - P.z) < 0.4) way.shift();
   const w = way[0], want = T.yawTo(P.x, P.z, w[0], w[1]), y = T.G.player.lookYaw;
@@ -34,7 +34,7 @@ function steer(T, way, gain, pitch) {
 }
 
 // a door opened the quiet way (a slow swing makes no creak), away from where the player stands
-function openDoor(x, z) {
+export function openDoor(x, z) {
   const d = nearestDoor(x, z, 2.5);
   if (d && Math.abs(d.angle || 0) < 0.3) useDoor(d, null, 3.5);
   return d;
@@ -42,34 +42,52 @@ function openDoor(x, z) {
 
 // the lines the game says once a round (T.pastLine): Petrovych's «Ну що, хато, подрімаємо?» is dacha-sneak's (he goes to
 // nap), the crew's start line go-banner's (the start); every other shot begins after them
-const houseLine = (G) => G.guardLineT > 0 && G.guardSaid === S.guard.say.house;
-const crewLine = (G) => G.crewLineT > 0 && !!G.crewLine;
+export const houseLine = (G) => G.guardLineT > 0 && G.guardSaid === S.guard.say.house;
+export const crewLine = (G) => G.crewLineT > 0 && !!G.crewLine;
 
-const silence = -62, whisper = -46, voice = -30, shout = -14;   // the trailer profile's calibration: whisper -48, normal -30, shout -21
+export const silence = -62, whisper = -46, voice = -30, shout = -14;   // the trailer profile's calibration: whisper -48, normal -30, shout -21
 
 // the result board (the game hangs it in the air in front of the player, at the van): the camera stays where the eyes
-// are and turns to the board, the lens so it fills the frame. Vertical: the board is the picture (the HUD steps aside)
-// and sits in the promo kit's safe box above the subtitle band (src/debug/trailer.js): x 60…960 (900 of 1080 px, the
-// box's width and centre), its centre at y 724 of 1920, so it spans ~444…1004.
+// are and turns to the board, the lens so a part of it fills the frame. region: that part of the board's picture, in
+// its canvas px [u0, v0, u1, v1] (ui/board.js draws it 1024 x 640; default: all of it). Vertical: the board is the
+// picture (the HUD steps aside); the part spans the promo kit's safe box above the subtitle band (src/debug/trailer.js):
+// x 60…960 (900 of 1080 px, the box's width and centre), its centre at y 724 of 1920.
 // Horizontal: 96% of the width or 76% of the height, the HUD over it as before.
-function boardCam(T) {
+export function boardCam(T, region) {
   const { G } = T, b = G.board;
   // only this shot's own result (src/debug/trailer.js: a board left from before the shot is not drawn)
   if (G.round.phase !== 'result' || !T.resultSeen || !b.floating || !b.mesh.visible) { T.cam = null; document.body.classList.remove('trailer-hudcut'); return; }
-  const c = G.camera.getWorldPosition(G.camera.position.clone()), m = b.mesh.getWorldPosition(G.camera.position.clone());
-  const p = b.mesh.geometry.parameters, d = c.distanceTo(m), aspect = innerWidth / innerHeight;
+  const BW = b.canvas.width, BH = b.canvas.height, [u0, v0, u1, v1] = region || [0, 0, BW, BH];
+  const p = b.mesh.geometry.parameters;
+  const c = G.camera.getWorldPosition(G.camera.position.clone());
+  const m = b.mesh.localToWorld(b.mesh.position.clone().set(((u0 + u1) / 2 / BW - 0.5) * p.width, (0.5 - (v0 + v1) / 2 / BH) * p.height, 0));
+  const rw = (u1 - u0) / BW * p.width, rh = (v1 - v0) / BH * p.height, d = c.distanceTo(m), aspect = innerWidth / innerHeight;
   const fw = T.tall ? 900 / 1080 : 0.96, fh = T.tall ? 1 : 0.76;
-  const tanW = (p.width / 2 / fw) / d / aspect, tanH = (p.height / 2 / fh) / d;
+  const tanW = (rw / 2 / fw) / d / aspect, tanH = (rh / 2 / fh) / d;
   T.cam = { pos: [c.x, c.y, c.z], look: [m.x, m.y, m.z], fov: 2 * Math.atan(Math.max(tanW, tanH)) * 180 / Math.PI, offsetX: T.tall ? (540 - 510) / 1080 : 0, offsetY: T.tall ? 0.5 - 724 / 1920 : 0 };
   document.body.classList.toggle('trailer-hudcut', T.tall);
 }
+// the part of the result board with the scream: its line («Ось як ти кричав о 0:03», centred over the buttons) and the
+// button that plays it (ui/board.js: the 'play' button; the line stands ~32 px over the buttons, its font by the board's
+// layout). Small text on a phone: this part is drawn bigger than the whole board would be (~1.6–1.8x)
+function screamRegion(b) {
+  const pl = (b.buttons || []).find((x) => x.id === 'play');
+  if (!pl) return null;
+  const g = b.g;
+  g.save(); g.font = pl.w < 400 ? 'bold 24px system-ui, sans-serif' : 'bold 30px system-ui, sans-serif';
+  const half = g.measureText(S.board.res.screamAt('0:00')).width / 2;
+  g.restore();
+  const cx = b.canvas.width / 2;
+  return [Math.min(pl.x, cx - half) - 14, pl.y - 70, Math.max(pl.x + pl.w, cx + half) + 14, pl.y + pl.h + 12];
+}
+const mix4 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
 // The voice in the microphone for the caught shot's scream replay. A capture has no microphone; the game's scream
 // recorder (audio/scream.js) keeps the last seconds of the microphone's samples in a ring and cuts its clip from there.
 // Here the samples come from a recording: --scream <a real recording> (tools/capture-trailer.mjs), or, without one, a
 // clearly synthetic placeholder (a two-tone electronic beep, no voice). Resampled to the game's audio rate and brought
 // up so its loudest 50 ms are at -10 dBFS (as a phone's auto-gain brings up a voice). null: no audio context.
-async function screamVoice() {
+export async function screamVoice() {
   const ctx = audioContext();
   if (!ctx) return null;
   const rate = ctx.sampleRate, max = Math.round(rate * 3);
@@ -96,7 +114,7 @@ async function screamVoice() {
 
 // what the recorder's tap on the microphone would deliver (audio/scream.js push()): the voice from the shot's second
 // `at`, silence before and after; the ring is the recorder's own (its size, its rate)
-function micTap(T, voice, at) {
+export function micTap(T, voice, at) {
   const sc = T.G.scream;
   sc.rate = voice.rate;
   // the ring full of the silence the microphone heard before the shot (the setup's time)
@@ -106,7 +124,7 @@ function micTap(T, voice, at) {
 }
 const tapSample = (T, j) => { const v = T.tap.voice, k = j - T.tap.from; return k >= 0 && k < v.samples.length ? v.samples[k] : 0; };
 // the samples up to the shot's second t, into the ring
-function tapTo(T, t) {
+export function tapTo(T, t) {
   const end = Math.round(t * T.tap.voice.rate);
   if (end <= T.tap.n) return;
   const block = new Float32Array(end - T.tap.n);
@@ -116,7 +134,7 @@ function tapTo(T, t) {
 }
 // the microphone's level at second t, measured as the game measures it (audio/mic.js: the mean square of the last
 // 2048 samples, in dB); digital silence reads as the trailer's silence
-function tapDb(T, t) {
+export function tapDb(T, t) {
   const end = Math.round(t * T.tap.voice.rate);
   let sum = 0;
   for (let j = end - 2048; j < end; j++) { const v = tapSample(T, j); sum += v * v; }
@@ -248,7 +266,13 @@ export const SHOTS = [
       const sc = T.G.scream;
       if (sc.best && !T.facts.clip) T.facts.clip = { t: +sc.best.t.toFixed(2), db: +sc.best.db.toFixed(1), heard: sc.best.heard || null };
       if (sc.playing && !T.facts.replayAt) T.facts.replayAt = +t.toFixed(2);
-      boardCam(T);
+      // the board: all of it (the verdict across the frame); once the replay plays, the lens moves in on the scream line
+      // and its button (0.7 s), so they read on a phone
+      const b = T.G.board, whole = [0, 0, b.canvas.width, b.canvas.height];
+      if (sc.playing && T.zoomFrom === undefined) T.zoomFrom = t;
+      const near = T.zoomFrom !== undefined && screamRegion(b);
+      boardCam(T, near ? mix4(whole, near, ease((t - T.zoomFrom) / 0.7)) : whole);
+      if (near) T.facts.zoomRegion = near.map(Math.round);
       if (T.G.caughtT >= 0 && !T.facts.caughtAt) T.facts.caughtAt = +t.toFixed(2);
       if (T.G.round.phase === 'result') T.facts.result = T.G.round.result && T.G.round.result.kind;
       T.facts.shouts = T.G.round.shouts;
@@ -349,11 +373,18 @@ export const SHOTS = [
       if (T.when(t, 4.8)) pick('medium');
       T.facts.difficulty = T.G.difficulty;
       // vertical: the panel is scaled up and scrolls (src/debug/trailer.js); after the tap, a thumb's scroll down to the
-      // level's card and the difficulty buttons
-      // (to the panel's end: the card, «Складність», «Грати»; measured once the tap has opened the level's card)
-      const card = document.querySelector('#overlay .card');
-      if (T.tall && card && t >= 1.5) {
-        if (T.scrollTo === undefined) T.scrollTo = Math.max(0, card.scrollHeight - card.clientHeight);
+      // level's card: its top at the panel's top, so the whole card is on the screen, «Складність» under it (measured
+      // once the tap has opened the level's card; never past the panel's end)
+      const card = document.querySelector('#overlay .card'), info = document.getElementById('lvinfo');
+      if (T.tall && card && info && t >= 1.5) {
+        if (T.scrollTo === undefined) {
+          let top = 0;
+          for (let e = info; e && e !== card; e = e.offsetParent) top += e.offsetTop;
+          T.scrollTo = Math.max(0, Math.min(card.scrollHeight - card.clientHeight, top - 6));
+          const diff = document.querySelector('#overlay .pl-diff'), start = document.getElementById('start');
+          const bottom = (e) => { let y = e.offsetHeight; for (; e && e !== card; e = e.offsetParent) y += e.offsetTop; return y; };
+          T.facts.levelCard = { top: top - T.scrollTo, cardBottom: bottom(info) - T.scrollTo, diffBottom: diff ? bottom(diff) - T.scrollTo : null, startBottom: start ? bottom(start) - T.scrollTo : null, panel: card.clientHeight };
+        }
         card.scrollTop = T.scrollTo * ease((t - 1.5) / 0.8);
       }
     },

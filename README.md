@@ -259,6 +259,12 @@ systems (a fixed seed, a saved game kept in memory only: the visitor's own progr
 written) and plays it in the browser, e.g. `?trailer=caught`. The shots and what each shows:
 `src/debug/trailerShots.js`, or `node tools/capture-trailer.mjs --list`.
 
+The security-camera shots (`cctv-*`: `src/debug/trailerCctvShots.js`, drawn by `src/debug/trailerCctv.js`) watch the
+same real round from a fixed camera in a room's corner: the player (drawn as the figure a co-op friend sees) and a
+second thief (the game's own co-op figure, its steps heard as a friend's are), the guard, the rings. The game's own
+guard card and microphone block are pinned beside the guard and the thief; one camera, a split over the player's own
+eyes, or four monitors.
+
     node tools/capture-trailer.mjs                     # every shot, 1080x1920 and 1920x1080, 30 fps, MP4 with the game's sound
     node tools/capture-trailer.mjs --shots caught --sizes v --scream my-scream.wav
     node tools/capture-trailer.mjs --shots mic-bar --sizes v --guides   # the vertical frame map drawn on: a test render

@@ -1705,6 +1705,12 @@ export default {
   },
   // сторінка до завантаження модулів гри (index.html): tools/bump-version.mjs вписує ці тексти в сторінку;
   // {v} — версія iOS
+  // dev only: the trailer's security-camera shots (src/debug/trailerCctv.js): the camera's own caption
+  trailer: {
+    cam: (n) => `КАМ ${n}`,
+    rooms: { yard: 'ДВІР', kitchen: 'КУХНЯ', living: 'ВІТАЛЬНЯ', corridor: 'КОРИДОР' },
+    rec: 'REC',
+  },
   boot: {
     loading: 'Заводимо фургон…',
     failed: 'Гра не завантажилась',
