@@ -29,7 +29,7 @@ export const CAMS = {
     v: { pos: [-2.25, 2.45, -0.3], look: [-7.2, 0.0, -3.4], fov: 88 } },
   living: { n: '03', room: 'living',
     h: { pos: [4.6, 2.45, -7.45], look: [-0.2, 0.3, -11.6], fov: 78 },
-    v: { pos: [4.65, 2.45, -7.4], look: [0.4, 0.0, -11.4], fov: 92 } },
+    v: { pos: [4.7, 2.45, -13.7], look: [-0.4, 0.1, -8.9], fov: 92 } },   // the south-east corner: him, the north wall, the doorway
   corridor: { n: '04', room: 'corridor',
     h: { pos: [4.6, 2.4, -5.15], look: [-6, 0.2, -6.3], fov: 62 },
     v: { pos: [5.5, 2.4, -5.15], look: [-6, 0, -6.3], fov: 70 } },

@@ -51,9 +51,9 @@ export const silence = -62, whisper = -46, voice = -30, shout = -14;   // the tr
 // are and turns to the board, the lens so a part of it fills the frame. region: that part of the board's picture, in
 // its canvas px [u0, v0, u1, v1] (ui/board.js draws it 1024 x 640; default: all of it). Vertical: the board is the
 // picture (the HUD steps aside); the part spans the promo kit's safe box above the subtitle band (src/debug/trailer.js):
-// x 60…960 (900 of 1080 px, the box's width and centre), its centre at y 724 of 1920.
+// x 60…960 (900 of 1080 px, the box's width and centre), its centre at y cy of 1920 (724: the box above the band).
 // Horizontal: 96% of the width or 76% of the height, the HUD over it as before.
-export function boardCam(T, region) {
+export function boardCam(T, region, cy = 724) {
   const { G } = T, b = G.board;
   // only this shot's own result (src/debug/trailer.js: a board left from before the shot is not drawn)
   if (G.round.phase !== 'result' || !T.resultSeen || !b.floating || !b.mesh.visible) { T.cam = null; document.body.classList.remove('trailer-hudcut'); return; }
@@ -64,7 +64,7 @@ export function boardCam(T, region) {
   const rw = (u1 - u0) / BW * p.width, rh = (v1 - v0) / BH * p.height, d = c.distanceTo(m), aspect = innerWidth / innerHeight;
   const fw = T.tall ? 900 / 1080 : 0.96, fh = T.tall ? 1 : 0.76;
   const tanW = (rw / 2 / fw) / d / aspect, tanH = (rh / 2 / fh) / d;
-  T.cam = { pos: [c.x, c.y, c.z], look: [m.x, m.y, m.z], fov: 2 * Math.atan(Math.max(tanW, tanH)) * 180 / Math.PI, offsetX: T.tall ? (540 - 510) / 1080 : 0, offsetY: T.tall ? 0.5 - 724 / 1920 : 0 };
+  T.cam = { pos: [c.x, c.y, c.z], look: [m.x, m.y, m.z], fov: 2 * Math.atan(Math.max(tanW, tanH)) * 180 / Math.PI, offsetX: T.tall ? (540 - 510) / 1080 : 0, offsetY: T.tall ? 0.5 - cy / 1920 : 0 };
   document.body.classList.toggle('trailer-hudcut', T.tall);
 }
 // the part of the result board with the scream: its line («Ось як ти кричав о 0:03», centred over the buttons) and the
@@ -271,7 +271,9 @@ export const SHOTS = [
       const b = T.G.board, whole = [0, 0, b.canvas.width, b.canvas.height];
       if (sc.playing && T.zoomFrom === undefined) T.zoomFrom = t;
       const near = T.zoomFrom !== undefined && screamRegion(b);
-      boardCam(T, near ? mix4(whole, near, ease((t - T.zoomFrom) / 0.7)) : whole);
+      // (the close-up high in the safe box, its top at y ~300 of 1920: the board's upper rows leave the picture)
+      const k = near ? ease((t - T.zoomFrom) / 0.7) : 0;
+      boardCam(T, near ? mix4(whole, near, k) : whole, 724 + (440 - 724) * k);
       if (near) T.facts.zoomRegion = near.map(Math.round);
       if (T.G.caughtT >= 0 && !T.facts.caughtAt) T.facts.caughtAt = +t.toFixed(2);
       if (T.G.round.phase === 'result') T.facts.result = T.G.round.result && T.G.round.result.kind;
