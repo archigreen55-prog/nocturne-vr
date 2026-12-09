@@ -126,11 +126,12 @@ export const CCTV_SHOTS = [
       for (let i = 0; i < 20 && !T.G.patrol.sitting; i++) T.sim(0.25);
       T.sim(1.0);
       T.facts.sitting = T.G.patrol.sitting;
-      T.at(3.3, -7.7, T.yawTo(3.3, -7.7, -0.55, -11.6), 0.02);   // crouched in the doorway from the corridor
+      // he sees 80° ahead of him, toward the fireplace: the thieves keep to the dark along the north wall, out of it
+      T.at(0.4, -7.6, T.yawTo(0.4, -7.6, 1.3, -11.0), -0.02);   // crouched inside the doorway from the corridor
       T.press('KeyC');
       const f = T.friend = secondThief(T, 'rita');
-      take(f, item(T, 'book'));
-      walk(f, [[2.4, -13.0], [2.6, -11.2], [2.2, -9.2], [2.4, -7.3], [2.6, -5.8]], { speed: 1.25, at: 0.3 });
+      take(f, item(T, 'watch'));   // the wristwatch from the corridor's shelf
+      walk(f, [[2.6, -6.2], [1.6, -7.5], [0.0, -8.4], [-1.3, -8.55]], { speed: 2.0, at: 0.3 });   // walking: her steps reach him
       T.me = playerFigure(T);
       T.G.noise.on((e) => { if (e.kind === 'can') T.canHeard = true; });   // (a listener: it only notes when the can's noise came)
       T.sim(0.4);
@@ -169,18 +170,18 @@ export const CCTV_SHOTS = [
       T.sim(0.2);
       T.facts.pastHouseLine = T.pastLine(houseLine);
       T.at(0.5, -6.0, T.yawTo(0.5, -6.0, -6.0, -6.0), -0.04);   // the corridor, looking west at him
-      T.guardAt(-6.4, -6.0, Math.PI / 2);                       // his back to them, at the corridor's far end
+      T.guardAt(-5.0, -6.0, Math.PI / 2);                       // his back to them, down the corridor (a shout this close: the full alarm)
       T.G.patrol.queue.length = 0;
       T.G.patrol.queue.push({ type: 'wait', t: 30, face: [-9.5, -6.0], label: '' });
       const f = T.friend = secondThief(T, 'rita');
-      walk(f, [[1.9, -5.45]], { crouch: true });
+      walk(f, [[0.1, -6.6]], { crouch: true });   // crouched beside the player, by the wall
       T.me = playerFigure(T);
       T.sim(0.3);
       T.steps(20);   // the lamps fade to the player's new place frame by frame (systems/mapView.js): no dark first frame
       T.cctv = new Cctv(T, { layout: 'split', cams: ['corridor', null], night: 3 * 3600 + 16 * 60 + 2, tags: {
         card: card(T, T.G.patrol, T.tall ? [0.07, 0.36] : [0.04, 0.3]),
         // the player's own block, in the player's own view (no line): under the subtitle band, in the safe box
-        mic: { cell: 1, at: T.tall ? [0.3, 0.5] : [0.36, 0.6], zoom: T.tall ? 1.9 : 2.4, right: false },
+        mic: { cell: 1, at: T.tall ? [0.3, 0.445] : [0.36, 0.6], zoom: T.tall ? 1.9 : 2.4, right: false },
       } });
     },
     update(T, t) {
@@ -203,6 +204,7 @@ export const CCTV_SHOTS = [
       T.sim(0.2);
       T.facts.pastHouseLine = T.pastLine(houseLine);
       T.at(-2.2, -6.0, T.yawTo(-2.2, -6.0, -6.0, -6.0), -0.04);
+      T.way = [[0.4, -6.0], [0.6, -3.6], [0.6, -0.6]];
       T.guardAt(-7.6, -6.0, Math.PI / 2);
       const f = T.friend = secondThief(T, 'rita');
       walk(f, [[-1.2, -5.5]]);
@@ -220,9 +222,10 @@ export const CCTV_SHOTS = [
     },
     update(T, t) {
       const f = T.friend;
-      if (T.when(t, 0.2)) walk(f, [[-1.2, -5.5], [3.0, -5.5], [9.0, -5.6]], { speed: FAST * 0.95, run: true });
+      // down the corridor at the camera, then right into the hall (out of the picture under the camera's side)
+      if (T.when(t, 0.2)) walk(f, [[-1.2, -5.5], [0.9, -5.6], [1.3, -3.4], [1.3, -0.6]], { speed: FAST * 0.95, run: true });
       drive(T, f, t);
-      if (t > 0.35) { eyesTo(T, 9.5, -6.0, 0.25, -0.04); T.keys('KeyW', 'Space'); }
+      if (t > 0.35) { steer(T, T.way, 0.3, -0.04); T.keys('KeyW', 'Space'); }
       if (T.G.patrol.state === 'chase' && !T.facts.chaseAt) T.facts.chaseAt = +t.toFixed(2);
       if (T.G.caughtT >= 0 && !T.facts.caughtAt) T.facts.caughtAt = +t.toFixed(2);
       T.facts.runRings = (T.facts.runRings || 0) + (f.stepNoise && f.stepKind === 'run' ? 1 : 0);
@@ -233,10 +236,12 @@ export const CCTV_SHOTS = [
 // the living room's script (cctv-living; cctv-grid runs its first seconds in its setup)
 function living(T, t) {
   const f = T.friend, p = T.G.patrol;
+  // in the corner she crouches (under the quiet speed: no more steps)
+  if (!T.crept && f.go.path.length === 1) { T.crept = true; walk(f, [[-1.3, -8.55], [-1.6, -9.0]], { speed: 0.6, crouch: true, at: t }); }
   drive(T, f, t);
   // the throw: G held (the arc), let go — the can flies to the floor beside his armchair
-  T.keys(t > 2.6 && t < 3.3 ? 'KeyG' : '');
-  if (t < 3.4) eyesTo(T, -0.2, -10.6, 0.2, -0.02);
+  T.keys(t > 2.2 && t < 2.9 ? 'KeyG' : '');
+  if (t < 3.0) eyesTo(T, 1.3, -11.0, 0.2, T.aim ?? 0.1);
   else if (!p.sitting) eyesTo(T, p.x, p.z, 0.08, -0.08);
   if (p.state === 'glance' && !T.facts.glanceAt) T.facts.glanceAt = +t.toFixed(2);
   if (!p.sitting && !T.facts.upAt) T.facts.upAt = +t.toFixed(2);
