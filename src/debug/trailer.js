@@ -118,6 +118,7 @@ function api(shot) {
     g, G, shot, fps: TRAILER_FPS,
     cam: null,        // null = the game's camera (the player's eyes); else { pos, look, fov?, roll? } in the world
     cctv: null,       // a security-camera shot's cameras (src/debug/trailerCctv.js Cctv): they draw the frame instead
+    noDraw: false,    // a pre-roll in a shot's setup: the frames run, nothing is drawn (src/debug/trailer.js hookCamera)
     get tall() { return innerHeight > innerWidth; },   // a vertical frame (9:16): a free camera frames it its own way
     db: -62,          // what the microphone hears (dB): -62 = silence; the game's own levels decide ШЕПІТ / ГОЛОС / КРИК
     facts: {},        // what the shot saw happen (finish(): the capture's report and the smoke test check it)
@@ -188,6 +189,7 @@ function hookCamera(T) {
   const r = G.renderer, draw = r.render.bind(r);
   const cam = new G.camera.constructor(G.camera.fov, G.camera.aspect, G.camera.near, G.camera.far);
   const guarded = (scene, camera) => {
+    if (T.noDraw) return;   // a shot's pre-roll: the game's frames run (lamps, timers), nothing is drawn
     const b = G.board;
     trackRound(T);
     if (!b || !b.floating || !b.mesh.visible || T.resultSeen) return frame(scene, camera);

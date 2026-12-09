@@ -151,7 +151,11 @@ export const CCTV_SHOTS = [
       const L = CCTV_SHOTS.find((s) => s.name === 'cctv-living');
       await L.setup(T);
       // the living room shot's first 4 s, run the same way (its script, then the game's time), with no drawing
-      for (let i = 0; i < 3 * T.fps; i++) { living(T, i / T.fps); T.steps(1); T.G.renderer.getContext().finish(); }   // (frames: the lamps fade by the frame, as in the living room shot; each one finished: software WebGL would queue them all)
+      // (the game's own frames, as in the living room shot: the lamps fade by the frame; not drawn: a drawn pre-roll ran
+      // the browser out of memory, software WebGL queueing every frame)
+      T.noDraw = true;
+      for (let i = 0; i < 3 * T.fps; i++) { living(T, i / T.fps); T.steps(1); }
+      T.noDraw = false;
       T.t0 = 3;
       T.cctv.dispose();
       T.cctv = new Cctv(T, { layout: 'grid', cams: ['kitchen', 'living', 'corridor', 'yard'], night: 3 * 3600 + 15 * 60 + 14, tags: {
