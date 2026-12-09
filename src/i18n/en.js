@@ -1659,6 +1659,12 @@ export default {
   },
   // index.html shows these before any module loads (tools/bump-version.mjs writes them into the page);
   // {v} = the iOS version
+  // dev only: the trailer's security-camera shots (src/debug/trailerCctv.js): the camera's own caption
+  trailer: {
+    cam: (n) => `CAM ${n}`,
+    rooms: { yard: 'YARD', kitchen: 'KITCHEN', living: 'LIVING ROOM', corridor: 'CORRIDOR' },
+    rec: 'REC',
+  },
   boot: {
     loading: 'Starting the van…',
     failed: 'The game didn’t load',

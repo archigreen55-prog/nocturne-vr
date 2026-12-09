@@ -16,6 +16,7 @@ export const SMOKE = [
   { file: 'platform', name: 'Android phone: mode "телефон"' },
   { file: 'platform', name: 'three.js (vendor/) does not load' },
   { file: 'version', name: 'version: a change to a served file' },
+  { file: 'trailer', name: 'trailer: every shot' },   // dev only: the promo footage's shots still play (tools/capture-trailer.mjs)
   { file: 'i18n', name: 'texts: no player text in code outside src/i18n/' },
   { file: 'story', name: 'texts: every customer / crew / card line ≤ 48 characters' },
   // menus and settings

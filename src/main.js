@@ -1,5 +1,6 @@
 // The game loop. Everything else is a system in src/systems/ (the list and the order of the phases:
 // src/systems/index.js); the shared state is G (src/systems/state.js).
+import { TRAILER_SHOT } from './debug/trailerClock.js';   // dev only (?trailer=, promo footage): first, so its seed is in before any module draws a number
 import { SYSTEMS, PHASES } from './systems/index.js';
 import { G, params } from './systems/state.js';
 import { rotateBlocked } from './systems/flatScreen.js';
@@ -59,3 +60,4 @@ function frame(now, xrFrame) {
 G.renderer.setAnimationLoop(frame);
 if (params.has('autostart')) G.start.play();
 exposeDebugApi(simulate);
+if (TRAILER_SHOT) import('./debug/trailer.js').then((m) => m.startTrailer(TRAILER_SHOT));   // dev only: the shot's script
