@@ -38,11 +38,13 @@ test('itch.io: the zip (tools/build-itch.mjs) holds only the game (no tests/tool
   assert.deepEqual([...got.keys()], files.map((f) => f.name), 'the same files');
   for (const f of files) assert.ok(got.get(f.name).equals(f.data), `${f.name}: the same bytes`);
   for (const name of got.keys()) assert.doesNotMatch(name, /^(tests|tools|docs|\.github|node_modules)\/|^(sw\.js|og\.png|package\.json|README\.md)$/, name);
-  for (const want of ['src/main.js', 'vendor/three-0.186.1.min.js', 'fonts/OFL.txt', 'icons/crew/lock.svg', 'privacy.html', 'version.json']) assert.ok(got.has(want), want);
+  for (const want of ['src/main.js', 'src/i18n/en.js', 'vendor/three-0.186.1.min.js', 'fonts/OFL.txt', 'icons/crew/lock.svg', 'privacy.html', 'privacy-en.html', 'version.json']) assert.ok(got.has(want), want);
   // a planted mistake is caught: an absolute path, a folder link, a name in the wrong letter case
   const plant = (name, fn) => check(files.map((f) => (f.name === name ? { ...f, data: Buffer.from(fn(f.data.toString())) } : f)));
   assert.match(plant('src/ui/start.js', (s) => s.replace("from './press.js'", "from '/src/ui/press.js'")).join(), /absolute path/);
   assert.match(plant('privacy.html', (s) => s.replace('href="index.html"', 'href="./"')).join(), /is a folder/);
+  assert.match(plant('privacy-en.html', (s) => s.replace('href="index.html"', 'href="./"')).join(), /is a folder/);
+  assert.match(plant('src/i18n/en.js', (s) => s.replace("href: 'privacy-en.html'", "href: 'privacy-EN.html'")).join(), /letter case/);
   assert.match(plant('src/ui/start.js', (s) => s.replace("from './press.js'", "from './Press.js'")).join(), /letter case/);
 
   // itch.io's file server: the upload in /html/4242/; a folder or a missing file = 403
@@ -78,7 +80,7 @@ test('itch.io: the zip (tools/build-itch.mjs) holds only the game (no tests/tool
     assert.ok(!asked.some((a) => a.path === 'sw.js'), 'no service worker asked for');
     assert.equal(await fr.evaluate(() => navigator.serviceWorker.getRegistrations().then((r) => r.length)), 0);
     assert.equal(await fr.isVisible('#owntab'), true, 'the menu\'s foot: open in a tab of its own');
-    assert.equal(await fr.getAttribute('#owntab', 'href'), game);
+    assert.equal(await fr.getAttribute('#owntab', 'href'), game + '?lang=uk', 'the tab gets the frame\'s language');
     assert.equal(await fr.getAttribute('#owntab', 'target'), '_blank');
     assert.equal(await fr.textContent('#owntab'), 'Відкрити гру в окремій вкладці ↗');
     assert.equal(await fr.isVisible('#embednote'), true, 'by the microphone, before it is on');
@@ -95,11 +97,12 @@ test('itch.io: the zip (tools/build-itch.mjs) holds only the game (no tests/tool
     await fr.waitForFunction(() => window.__game.mic.state === 'denied' || window.__game.mic.state === 'none', null, { timeout: 20000 });
     assert.match(await fr.textContent('#michelp'), /^Браузер не дав мікрофон грі всередині сторінки\. Відкрий гру в окремій вкладці/);
     assert.equal(await fr.isVisible('#embedopen'), true);
-    assert.equal(await fr.getAttribute('#embedopen', 'href'), game);
+    assert.equal(await fr.getAttribute('#embedopen', 'href'), game + '?lang=uk');
     // the link opens the game in a tab of its own: there it is not in a frame (no way out shown)
     const [own] = await Promise.all([ctx.waitForEvent('page'), fr.click('#embedopen')]);
     await own.waitForFunction(() => window.__game, null, { timeout: 90000, polling: 200 });
-    assert.equal(own.url(), game);
+    assert.equal(own.url(), game + '?lang=uk');
+    assert.equal(await own.evaluate(() => document.documentElement.lang), 'uk');
     assert.equal(await own.isVisible('#owntab'), false);
     assert.deepEqual(errors.filter((e) => !/microphone|Permissions policy|permissions policy/i.test(e)), [], JSON.stringify(errors));
     await ctx.close();
@@ -117,6 +120,23 @@ test('itch.io: the zip (tools/build-itch.mjs) holds only the game (no tests/tool
     ctx = await newContext(browser, { ...devices['iPhone 15 landscape'] });
     ({ fr } = await inFrame(ctx, ITCH_ALLOW));
     assert.deepEqual(await saved(fr), { text: 'На iPhone Safari може стерти прогрес гри всередині сторінки, коли його закриєш. Щоб не втратити: грай в окремій вкладці (посилання внизу меню) або збережи код: меню → «Перенести».', warn: true });
+    await ctx.close();
+
+    // 3b. an English browser: the game in the frame picks English by itself (no ?lang= on itch.io), its links
+    // too (the English privacy page, the own tab with ?lang=en); another itch.io game's data on the shared
+    // html-classic.itch.zone origin does not count as "played before the English version"
+    ctx = await newContext(browser, { viewport: { width: 1000, height: 600 }, locale: 'en-US' });
+    await ctx.addInitScript(() => { if (location.pathname.startsWith('/html/')) try { localStorage.setItem('someOtherGame.save', '{"level":3}'); } catch { /* opaque */ } });
+    ({ p, fr, errors } = await inFrame(ctx, ITCH_ALLOW));
+    assert.deepEqual(await fr.evaluate(() => [navigator.language, document.documentElement.lang]), ['en-US', 'en']);
+    assert.equal(await fr.textContent('#owntab'), 'Open the game in its own tab ↗');
+    assert.equal(await fr.getAttribute('#owntab', 'href'), game + '?lang=en');
+    assert.equal(await fr.textContent('#embednote span'), 'The game is open inside a web page (itch.io). If the microphone won’t turn on, open the game in its own tab: there the browser asks as usual.');
+    assert.equal(await fr.getAttribute('#privacylink', 'href'), 'privacy-en.html');
+    assert.equal(await fr.evaluate(() => fetch('privacy-en.html').then((r) => r.status)), 200, 'privacy-en.html is in the upload');
+    assert.equal(await fr.evaluate(() => JSON.parse(localStorage.getItem('nocturne.lang'))), 'en', 'the choice is remembered in the frame');
+    assert.ok(!asked.some((a) => a.status !== 200), 'no 403');
+    assert.deepEqual(errors, []);
     await ctx.close();
 
     // 4. the game's own site (not in a frame): nothing of this shows

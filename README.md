@@ -218,8 +218,8 @@ with *force* deploys even while frozen.
     node tools/build-itch.mjs --check       # only the checks
 
 Needs Node 18+ and git only (no `npm install`, no zip program; works on Windows, macOS, Linux). The zip holds
-what the game loads (`index.html` at its root, `privacy.html`, `manifest.webmanifest`, `version.json`, `src/`,
-`vendor/`, `fonts/`, `icons/`): no tests, tools, docs, `.github`, `sw.js` or `og.png`. Before writing it checks
+what the game loads (`index.html` at its root, `privacy.html`, `privacy-en.html`, `manifest.webmanifest`, `version.json`, `src/`,
+`vendor/`, `fonts/`, `icons/`; `src/i18n/en.js` is under `src/`): no tests, tools, docs, `.github`, `sw.js` or `og.png`. Before writing it checks
 itch.io's limits (≤ 1000 files, path ≤ 240 characters) and that every address in the page, the import map,
 the modules, the CSS and the crew pictures is relative and names a file with the same letter case (itch.io's
 file server is case-sensitive and answers 403 for folders). It stops if the game's files have uncommitted
@@ -227,10 +227,12 @@ changes (`--allow-dirty` to build anyway). Upload: the itch.io page → Edit gam
 tick «This file will be played in the browser». A new version = a new zip uploaded (and the old one deleted).
 
 On itch.io the game runs in a frame (`src/platform/embed.js`): no service worker and no «install the app»
-line there, and a «Відкрити гру в окремій вкладці ↗» link in the menu's foot and by the microphone (the way
+line there, and a «Відкрити гру в окремій вкладці ↗» / “Open the game in its own tab ↗” link in the menu's foot and by the microphone (the way
 out when the frame's browser refuses the microphone). On an iPhone in the frame the round's «Прогрес збережено»
 line becomes a warning: Safari keeps a frame's storage only until it is closed (play in the own tab or keep
-the code). `?embed=1` shows the same on any site. Co-op works
+the code). The language follows the browser in the frame as anywhere (there is no `?lang=` on itch.io), and
+the own-tab link carries the frame's language (`?lang=`), since the tab has storage of its own. `?embed=1`
+shows the same on any site. Co-op works
 there, with TURN: the Worker answers exactly GitHub Pages, `html-classic.itch.zone` and `html.itch.zone`
 (`tools/turn-worker/worker.js` `ORIGINS`, kept in step with `src/config/net.js` `turnOrigin`). A change there
 deploys itself when it reaches `main` (`.github/workflows/turn-worker.yml`).

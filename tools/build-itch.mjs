@@ -12,13 +12,13 @@
 // and it stops if any of them has uncommitted changes. Same commit = the same bytes (the zip's file times
 // are the commit's time).
 //
-// In the zip: index.html, privacy.html, manifest.webmanifest, version.json and the folders src/, vendor/,
+// In the zip: index.html, privacy.html, privacy-en.html, manifest.webmanifest, version.json and the folders src/, vendor/,
 // fonts/ (with the fonts' licence), icons/. Not: tests/, tools/, docs/, .github/, README, package files,
 // og.png (the link card's picture is on the main site), sw.js (on itch.io the game does not register it:
 // src/platform/embed.js).
 // Checked before writing: index.html at the root; itch.io's limits (at most 1000 files, a path at most 240
 // characters, 200 MB a file, 500 MB in all); every address in index.html (attributes, the import map),
-// privacy.html, the manifest, the modules' imports, CSS url()s and the crew pictures is relative and names a
+// both privacy pages, the manifest, the modules' imports, CSS url()s and the crew pictures is relative and names a
 // file in the zip with the same letter case.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
@@ -75,9 +75,9 @@ export function check(files) {
   if (total > LIMITS.total) errors.push(`${(total / 1048576).toFixed(1)} MB in all (itch.io: at most 500 MB)`);
   if (errors.length) return errors;
 
-  // index.html and privacy.html: src= / href= attributes; index.html's import map (keys and addresses)
+  // index.html and the privacy pages: src= / href= attributes; index.html's import map (keys and addresses)
   const imports = {};
-  for (const page of ['index.html', 'privacy.html'].filter((p) => set.has(p))) {
+  for (const page of ['index.html', 'privacy.html', 'privacy-en.html'].filter((p) => set.has(p))) {
     const html = text(page);
     for (const m of html.matchAll(/\s(?:src|href)="([^"]*)"/g)) ref(page, m[1], 'link');
     for (const m of html.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) ref(page, m[1], 'url()');
@@ -104,8 +104,8 @@ export function check(files) {
         if (s.startsWith('./') || s.startsWith('../') || s.startsWith('/')) ref(f.name, s, 'import');
         else if (!(s in imports)) errors.push(`${f.name}: import "${s}" is neither relative nor in index.html's import map`);
       }
-      // a few literal file addresses used at run time (privacy.html, icons/…, fonts/…), relative to the page
-      for (const m of js.matchAll(/['"`]((?:icons|fonts|vendor)\/[\w./-]+\.\w+|privacy\.html|version\.json)['"`]/g)) ref('index.html', m[1], 'address');
+      // a few literal file addresses used at run time (privacy*.html in any letter case, icons/…, fonts/…), relative to the page
+      for (const m of js.matchAll(/['"`]((?:icons|fonts|vendor)\/[\w./-]+\.\w+|privacy[\w-]*\.html|version\.json)['"`]/gi)) ref('index.html', m[1], 'address');
     }
     if (f.name.endsWith('.css')) for (const m of text(f.name).matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) ref(f.name, m[1], 'url()');
   }
