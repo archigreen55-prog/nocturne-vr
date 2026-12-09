@@ -145,14 +145,14 @@ export const CCTV_SHOTS = [
   // ---------------------------------------------------------------------------------------------------------------
   {
     name: 'cctv-grid', cctv: true, bright: 4, secs: 3, map: 'dacha', hud: 'clean',
-    what: 'four monitors at one moment (the living room shot, 4 s in): CAM 02 the kitchen, CAM 03 Petrovych getting up, CAM 04 the corridor, CAM 01 the yard and the van',
+    what: 'four monitors at one moment (the living room shot, 3 s in: the can flies): CAM 02 the kitchen, CAM 03 Petrovych getting up, CAM 04 the corridor, CAM 01 the yard and the van',
     setupSecs: 60,
     async setup(T) {
       const L = CCTV_SHOTS.find((s) => s.name === 'cctv-living');
       await L.setup(T);
       // the living room shot's first 4 s, run the same way (its script, then the game's time), with no drawing
-      for (let i = 0; i < 4 * T.fps; i++) { living(T, i / T.fps); T.steps(1); }   // (frames: the second thief's poses go by the page's clock)
-      T.t0 = 4;
+      for (let i = 0; i < 3 * T.fps; i++) { living(T, i / T.fps); T.steps(1); T.G.renderer.getContext().finish(); }   // (frames: the lamps fade by the frame, as in the living room shot; each one finished: software WebGL would queue them all)
+      T.t0 = 3;
       T.cctv.dispose();
       T.cctv = new Cctv(T, { layout: 'grid', cams: ['kitchen', 'living', 'corridor', 'yard'], night: 3 * 3600 + 15 * 60 + 14, tags: {
         card: card(T, T.G.patrol, [0.06, 0.36], 1, 1.35),
