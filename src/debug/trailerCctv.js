@@ -135,6 +135,7 @@ export class Cctv {
       const fs = small ? 10 : tall ? 13 : 18;
       for (const x of [a, b]) { x.style.top = `${top}px`; x.style.fontSize = `${fs}px`; }
       a.style.left = `${left}px`; b.style.left = 'auto'; b.style.right = `${W - right}px`;
+      if (small) { b.style.top = `${top + fs * 2.2}px`; b.style.right = 'auto'; b.style.left = `${left}px`; }   // a narrow monitor: under the caption
       a.clocks = this.clock;
       this.el.append(a, b); this.caps.push(a, b);
     });
