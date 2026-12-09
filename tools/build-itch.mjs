@@ -28,7 +28,7 @@ import { deflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-export const ROOT_FILES = ['index.html', 'privacy.html', 'manifest.webmanifest', 'version.json'];
+export const ROOT_FILES = ['index.html', 'privacy.html', 'privacy-en.html', 'manifest.webmanifest', 'version.json'];
 export const DIRS = ['src', 'vendor', 'fonts', 'icons'];
 export const LIMITS = { files: 1000, path: 240, file: 200 * 1024 * 1024, total: 500 * 1024 * 1024 };
 const NEVER = /^(tests|tools|docs|\.github|node_modules|dist|_site)\/|^(sw\.js|og\.png|package(-lock)?\.json|README\.md|CONTRIBUTING-agents\.md|\.gitignore|\.nojekyll)$/;

@@ -2,16 +2,25 @@
 // on main.js, the stylesheets under src/ and the stale-page guard, version.json, and sw.js (its
 // version and offline file list). Also writes the game's name (src/i18n/name.js) and its texts
 // (src/i18n/uk.js) into the files that cannot import them: index.html <title> and
-// apple-mobile-web-app-title, the link card's og tags, manifest.webmanifest, privacy.html. Run before every deploy:
+// apple-mobile-web-app-title, the link card's og tags, manifest.webmanifest, privacy.html and privacy-en.html,
+// and every language's «boot» texts (src/i18n/<code>.js) into index.html's first script. Run before every deploy:
 //   node tools/bump-version.mjs          # 0.1.0 -> 0.1.1
 //   node tools/bump-version.mjs 0.2.0    # explicit
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { GAME_NAME } = await import(pathToFileURL(join(root, 'src/i18n/name.js')));
 const uk = (await import(pathToFileURL(join(root, 'src/i18n/uk.js')))).default;
+// every language file's texts for the page before the modules load (a missing one: the Ukrainian)
+const boot = {};
+for (const f of readdirSync(join(root, 'src/i18n')).filter((f) => /^[a-z]{2,3}(-[A-Za-z]+)?\.js$/.test(f)).sort()) {
+  const t = (await import(pathToFileURL(join(root, 'src/i18n', f)))).default;
+  if (t && t.boot) boot[f.slice(0, -3)] = { ...uk.boot, ...t.boot };
+}
+// the privacy page in each language (privacy.html is the Ukrainian one)
+const PRIVACY = ['privacy.html', 'privacy-en.html'];
 const versionFile = join(root, 'version.json');
 const htmlFile = join(root, 'index.html');
 const swFile = join(root, 'sw.js');
@@ -50,6 +59,9 @@ if (checks.length !== 3) throw new Error('index.html: expected import map, guard
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(uk.app.pageTitle(GAME_NAME))}</title>`);
 html = html.replace(/<meta name="apple-mobile-web-app-title" content="[^"]*">/, `<meta name="apple-mobile-web-app-title" content="${esc(GAME_NAME)}">`);
+// the boot texts (index.html's first script, before any module): one line
+html = html.replace(/const BOOT = \{.*\};/, () => { checks.push('boot'); return `const BOOT = ${JSON.stringify(boot).replace(/</g, '\\u003c')};`; });
+if (!checks.includes('boot')) throw new Error('index.html: no "const BOOT = {...};" in the first script');
 // the link card (og tags): the name and one sentence, from the same texts
 for (const [attr, v] of [['name="description"', uk.app.description], ['property="og:site_name"', GAME_NAME], ['property="og:title"', GAME_NAME], ['property="og:description"', uk.app.description], ['property="og:image:alt"', uk.app.ogAlt]]) {
   const re = new RegExp(`<meta ${attr} content="[^"]*">`);
@@ -63,11 +75,12 @@ for (const [k, v] of [['name', GAME_NAME], ['short_name', GAME_NAME], ['descript
 }
 JSON.parse(manifest);   // still valid
 writeFileSync(manifestFile, manifest);
-const privacyFile = join(root, 'privacy.html');
-try {
+for (const page of PRIVACY) {
+  const privacyFile = join(root, page);
+  if (!existsSync(privacyFile)) continue;
   const privacy = readFileSync(privacyFile, 'utf8').replace(/(<span data-game-name>)[^<]*(<\/span>)/g, `$1${esc(GAME_NAME)}$2`).replace(/<title>[^<]*<\/title>/, (t) => t.replace(/<title>[^:<]*/, `<title>${esc(GAME_NAME)}`));
   writeFileSync(privacyFile, privacy);
-} catch (e) { if (e.code !== 'ENOENT') throw e; }
+}
 
 // stylesheets under src/ (a new deploy = a new URL, like the modules)
 for (const f of styles) {
@@ -87,7 +100,7 @@ const icons = [];
   }
 })(join(root, 'icons'));
 icons.sort();
-const pages = ['privacy.html'].filter((f) => { try { readFileSync(join(root, f)); return true; } catch { return false; } }).map((f) => `./${f}`);
+const pages = PRIVACY.filter((f) => { try { readFileSync(join(root, f)); return true; } catch { return false; } }).map((f) => `./${f}`);
 let fonts = [];   // W17: the headings' font (offline)
 try { fonts = readdirSync(join(root, 'fonts')).filter((f) => f.endsWith('.woff2')).sort().map((f) => `./fonts/${f}`); } catch { /* no fonts/ */ }
 const files = ['./', './index.html', ...pages, './manifest.webmanifest', ...icons, ...fonts, ...vendor, ...styles.map((f) => `./${f}?v=${next}`), ...modules.map((f) => `./${f}?v=${next}`)];

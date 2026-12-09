@@ -438,6 +438,11 @@ body.set-over-pause #overlay { z-index: 14; background: rgba(5, 8, 16, .97); }
 #overlay section[data-page="settings"] .pg-head { margin-bottom: 8px; }
 #overlay section[data-page="settings"] .pg-head .back { min-height: 40px; }
 #overlay section[data-page="settings"] .pg-head h2 { margin: 0; }
+/* the language (systems/language.js): a small two-button switch in the settings' heading, not a row (the 12 rows fill two columns) */
+#overlay .set-lang { margin-left: auto; display: flex; align-items: center; }
+#overlay .set-lang .seg { width: 124px; gap: 4px; }
+#overlay .set-lang .seg button { min-height: 36px; padding: 4px 6px; font-size: 13px; }
+#overlay .set-lang + .set-resume { margin-left: 0; }
 @media (max-width: 560px), (orientation: portrait) {
   #overlay .set-cols { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: 1fr; }
 }

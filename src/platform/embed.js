@@ -8,7 +8,8 @@
 //   APP_HERE  the service worker (sw.js) and the "install the app" line make sense here: not in a frame,
 //             not on itch.io. The game's own site (GitHub Pages, its previews) is unchanged.
 //   ownTabUrl the address to open the game in a tab of its own, where the browser asks for the microphone
-//             as on any site (the frame's rules no longer apply)
+//             as on any site (the frame's rules no longer apply). The tab has storage of its own, so it is
+//             given the frame's language (?lang=, which the tab then remembers)
 const q = new URLSearchParams(location.search);
 
 function framed() {
@@ -19,8 +20,9 @@ export const EMBEDDED = q.get('embed') === '1' || framed();
 export const ITCH = /(^|\.)itch\.zone$|\.hwcdn\.net$/.test(location.hostname);
 export const APP_HERE = !EMBEDDED && !ITCH;
 
-export function ownTabUrl() {
+export function ownTabUrl(lang) {
   const u = new URL(location.href);
   u.searchParams.delete('embed');
+  if (lang) u.searchParams.set('lang', lang);
   return u.toString();
 }

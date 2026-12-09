@@ -5,7 +5,7 @@ import { runCalibration, verifyMic } from '../audio/calibrate.js';
 import { deniedHelp, promptHelp, HOLD_TEXT, IOS_SOUND } from '../audio/micHelp.js';
 import { bindPress } from './press.js';
 import { EMBEDDED, ownTabUrl } from '../platform/embed.js';
-import { S } from '../i18n/index.js';
+import { S, LANG } from '../i18n/index.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,7 +19,7 @@ export function setupStartScreen({ mic, onPlay, onMicOn, onChange, phone = false
   if (phone) $('michold').textContent = HOLD_TEXT;
   if (ios) { $('iosnote').textContent = IOS_SOUND; $('iosnote').hidden = false; }
   // in a frame of another page (itch.io): the way out to a tab of its own, in the menu's foot and by the microphone
-  if (EMBEDDED) { for (const id of ['owntab', 'embedopen']) $(id).href = ownTabUrl(); $('owntab').hidden = false; }
+  if (EMBEDDED) { for (const id of ['owntab', 'embedopen']) $(id).href = ownTabUrl(LANG); $('owntab').hidden = false; }
 
   function showState() {
     const s = mic.state;
