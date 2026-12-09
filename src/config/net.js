@@ -2,7 +2,7 @@
 // how often the host and the guests talk, the time-outs. Only public addresses here: no keys, no tokens
 // (the public repository; tests/net.test.mjs checks). TURN: a small Worker gives a 4-hour permission (W8c).
 export const net = {
-  protocol: 'p1',              // a new number = a new space of rooms: old and new builds never meet
+  protocol: 'p2',              // a new number = a new space of rooms: old and new builds never meet
   appId: 'nocturne-vr/p1',
   codeDigits: 6,               // the room code: 6 digits, shown as «483 921»
   maxThieves: 4,
@@ -15,9 +15,11 @@ export const net = {
   },
   stun: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'],
   // W8c: the Worker that hands out short-lived TURN permissions (tools/turn-worker/, Cloudflare). Asked only
-  // from the game's site (the Worker refuses other pages); no answer in turnTimeout s = STUN only, as before
+  // from the game's sites (the Worker refuses other pages); no answer in turnTimeout s = STUN only, as before.
+  // itch.io (2026-12-04): its two file servers too. The Worker's own list (tools/turn-worker/worker.js ORIGINS)
+  // must name the same three; an origin it refuses gets STUN only, at once, as before.
   turnWorker: 'https://nocturne-turn.archigreen55.workers.dev/',
-  turnOrigin: 'https://archigreen55-prog.github.io',
+  turnOrigin: ['https://archigreen55-prog.github.io', 'https://html-classic.itch.zone', 'https://html.itch.zone'],
   turnTimeout: 3,
   // how often (per second)
   poseHz: 20,                  // a guest -> the host: where it is, how it moves, its microphone

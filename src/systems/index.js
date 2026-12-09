@@ -44,6 +44,7 @@ import { guards } from './guards.js';
 import { brightness } from './brightness.js';
 import { net } from './net.js';
 import { style } from './style.js';
+import { language } from './language.js';
 import { story } from './story.js';
 import { menu } from './menu.js';
 import { campaign } from './campaign.js';
@@ -95,6 +96,7 @@ export const SYSTEMS = [
   startScreen,   // the start screen, report, PWA
   flashlight,    // the flashlight's room mask (after everything is in the scene)
   style,         // W17: the style — sky and fog, lamps' circles, shadows, water; frame: its uniforms (before brightness)
+  language,      // the settings' language row (a choice reloads the page)
   progressCode,  // start screen: progress as a code, «Навчання ще раз»
   mapView,       // W6: the player's floor decides which rooms are drawn; the point lights follow the nearest lamps
   story,         // W7: the customer's and the crew's lines, notes, Домовики, Шепотун, the wardrobe's box

@@ -161,13 +161,13 @@ async function openTrystero({ code, strategy, onMessage, onPeerJoin, onPeerLeave
 }
 
 // ---------- W8c: TURN through Cloudflare (tools/turn-worker/) ----------
-// A permission for 4 h from the Worker, kept until 10 min before it ends. Asked only from the game's site
-// (the Worker refuses other pages) and only when a room opens; any failure = [] (STUN only, nothing shown).
+// A permission for 4 h from the Worker, kept until 10 min before it ends. Asked only from the game's sites
+// (CFG.net.turnOrigin; the Worker refuses other pages) and only when a room opens; any failure = [] (STUN only, nothing shown).
 export const turnState = { asked: 0, got: false, servers: 0, error: '' };
 let turnCache = null;   // { servers, until (ms) }
 export async function turnServers() {
   const N = CFG.net;
-  if (!N.turnWorker || (N.turnOrigin && location.origin !== N.turnOrigin)) return [];
+  if (!N.turnWorker || (N.turnOrigin && ![].concat(N.turnOrigin).includes(location.origin))) return [];   // one origin or a list
   if (turnCache && performance.now() < turnCache.until) return turnCache.servers;
   turnState.asked++;
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), (N.turnTimeout || 3) * 1000);

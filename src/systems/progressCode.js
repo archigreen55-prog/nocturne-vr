@@ -14,6 +14,7 @@ import { wallet } from '../game/economy.js';
 import { levels, stars as levelStars, currentLevel } from '../game/campaign.js';
 import { money } from '../ui/board.js';
 import { goPage } from './menu.js';
+import { EMBEDDED } from '../platform/embed.js';
 
 const HINT_STARS = 5;   // the summary's hint to keep the code: once, from this many stars on
 
@@ -26,6 +27,9 @@ export function openProgress() {
 }
 
 const place = () => S.progress2.place[(G.MODE && G.MODE.mode) || 'pc'] || S.progress2.place.pc;
+// in a frame of another page (itch.io) the storage is the frame's: a browser that refuses it there gives it to a
+// tab of its own; Safari keeps a frame's storage only until it is closed (itch.io, 2026-12-04)
+const notSaved = () => (EMBEDDED ? S.embed.notSaved : S.progress2.notSaved);
 const starsNow = () => levels().reduce((a, l) => a + levelStars(l), 0);
 
 // the main menu's line: ★ stars · $ · the level you are on — on this device
@@ -33,14 +37,15 @@ export function renderProgressCard() {
   const line = $('mmprogline');
   if (!line) return;
   const l = currentLevel();
-  line.textContent = storageWorks() ? S.progress2.line(starsNow(), money(wallet().cash), l ? l.n : null, place()) : S.progress2.notSaved;
+  line.textContent = storageWorks() ? S.progress2.line(starsNow(), money(wallet().cash), l ? l.n : null, place()) : notSaved();
 }
 
 // The summary's line: { text, warn } — saved here, or the browser keeps nothing. The hint to keep the code comes
 // once (from HINT_STARS stars on) and stays on that round's summary.
 let hintFor = null;
 export function savedNote() {
-  if (!storageWorks()) return { text: S.progress2.notSaved, warn: true };
+  if (!storageWorks()) return { text: notSaved(), warn: true };
+  if (EMBEDDED && G.IOS) return { text: S.embed.iosSave, warn: true };
   const R = G.round && G.round.result;
   if (R && hintFor !== R && !loadSetting('codeHinted', false) && starsNow() >= HINT_STARS) { hintFor = R; saveSetting('codeHinted', true); }
   return { text: S.progress2.saved(place()) + (R && hintFor === R ? ' ' + S.progress2.hint : ''), warn: false };
