@@ -1,9 +1,13 @@
 // One shared AudioContext (microphone analysis, scream replay, the game's sounds). Browsers only
 // let it run after a user gesture, so unlock() is called from clicks and from Enter VR.
 // The guard's step, a thing on the floor, the grab and the coins are recordings (audio/sfx/, loaded at boot by
-// ./samples.js, plan 2026-12-10-real-sounds); the rest is still synthesised here, until its recording lands.
+// ./samples.js, plan 2026-12-10-real-sounds), so are the voiced lines (audio/voice/, playVoiceLine); the rest is still
+// synthesised here, until its recording lands.
 // Positional sounds go through an HRTF panner; behind walls or closed doors they are muffled (low-pass + quieter).
-import { playSample } from './samples.js';
+import { playSample, voiceBuffer, sampleState } from './samples.js';
+import { VOICES, voiceFile } from './voiceList.js';
+import { voiceLang } from './voiceLang.js';
+import { CFG } from '../config/index.js';
 
 let ctx = null;
 let master = null;
@@ -64,8 +68,8 @@ export function gameBusDb() {
 }
 
 // Calibration step "Звуки гри": ~3 s of typical loud game sounds at the game's own volume (steps,
-// a door creak, the guard's shout, heartbeat, a siren burst), so the microphone can measure how much
-// of the game it hears. Returns the length in s.
+// a door creak, the guard's voice («Миші не кричать!»), heartbeat, a siren burst), so the microphone can measure how
+// much of the game it hears. Returns the length in s.
 export function playSampleSounds() {
   if (!ready()) return 0;
   const v = new Voice3D(1, false), t = ctx.currentTime;
@@ -76,7 +80,9 @@ export function playSampleSounds() {
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t0 + 1.5); g.gain.linearRampToValueAtTime(0.25, t0 + 1.6); g.gain.linearRampToValueAtTime(0, t0 + 2.1);
     o.connect(bp).connect(g).connect(dst); o.start(t0 + 1.5); o.stop(t0 + 2.2);
   });
-  setTimeout(() => playGrunt(v, 'alarm'), 1700);
+  // the guard's voice: a voiced line (PR 2, plan §В.5: speech may leak into the microphone more than steps do), at the
+  // level the game plays it; the old «Гей!» only if the voices are not loaded
+  setTimeout(() => { if (!playVoiceLine(v, voiceFile(voiceLang(), 'petrovych', 'alarm', 1), VOICES.petrovych.gain)) playGrunt(v, 'alarm'); }, 1100);
   setTimeout(() => playHeartbeat(), 2200);
   oneShot(null, false, 3.2, 1, (dst) => {
     const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(620, t + 2.2); o.frequency.linearRampToValueAtTime(900, t + 3);
@@ -286,7 +292,44 @@ export function playStep(voice, loud = 1) {
   playSample(ctx, voice.input, 'step', { gain: loud });
 }
 
-// Patrol voice: "Hm?" when curious, "Hey!" when it spots you.
+// A voiced line (PR 2; systems/voices.js decides which): the file `file` (voiceList.js voiceFile) through `voice` (the
+// guard's own Voice3D: from its place, muffled behind a wall, like its steps), or with voice = null «in the earpiece»
+// (Zoya): not positional, band-passed like a radio. Returns { dur, stop(fade s) } or null (not loaded / no sound yet).
+// a voiced line is being said (and a short tail): the microphone keeps a wider margin over the game for it
+// (audio/mic.js whisperEff: CFG.mic.maskVoiceLine), since a voice in the speaker is the sound most like yours
+let voiceUntil = 0;
+export const voiceTalking = () => !!ctx && ctx.currentTime < voiceUntil;
+export function playVoiceLine(voice, file, gain, radio) {
+  const b = voiceBuffer(file);
+  if (!b || !ready() || (voice && !voice.ok)) return null;
+  const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = b; g.gain.value = gain;
+  let tmp = null, dst;
+  if (voice) dst = voice.input;
+  else {
+    tmp = new Voice3D(1, false);
+    const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = radio ? radio.low : 20;
+    lp.type = 'lowpass'; lp.frequency.value = radio ? radio.high : 20000;
+    hp.connect(lp).connect(tmp.input);
+    dst = hp;
+  }
+  s.connect(g).connect(dst);
+  s.onended = () => { try { g.disconnect(); } catch { /* gone */ } if (tmp) tmp.dispose(); };
+  s.start(t);
+  sampleState.voiced++; sampleState.lastVoice = file;
+  voiceUntil = Math.max(voiceUntil, t + b.duration + CFG.mic.maskVoiceTail);
+  return {
+    dur: b.duration,
+    stop(fade = 0.08) {
+      const n = ctx.currentTime;
+      voiceUntil = Math.min(voiceUntil, n + fade + CFG.mic.maskVoiceTail);
+      try { g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + fade); s.stop(n + fade + 0.02); } catch { /* ended */ }
+    },
+  };
+}
+
+// Patrol voice: "Hm?" when curious, "Hey!" when it spots you (a guard with no voice pack yet: voiceList.js).
 export function playGrunt(voice, kind) {
   if (!ready() || !voice.ok) return;
   const t = ctx.currentTime;

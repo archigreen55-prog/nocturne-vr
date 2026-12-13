@@ -12,6 +12,12 @@ Every file, its source page, the licence as that page shows it and what was chan
 
 The player's own scream replay is recorded on the player's device and never leaves it.
 
+## Voices
+
+The voiced lines (the guard Petrovych, Zoya in the earpiece), Ukrainian and English, were generated for HUSH JOB with
+ElevenLabs text-to-speech on the owner's paid plan; the itch.io page declares AI-generated voices. Every file and its
+text: [audio/voice/LICENSES.md](audio/voice/LICENSES.md) (made by `tools/make-voice.mjs`).
+
 ## Fonts
 
 Unbounded, SIL Open Font License 1.1: [fonts/OFL.txt](fonts/OFL.txt).

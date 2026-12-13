@@ -37,6 +37,7 @@ export class Patrol {
   // env: { level, nav, alert, listener() -> { x, z } }
   constructor(env) {
     this.env = env;
+    this.cause = ''; this.causeT = 1e9;   // the noise it heard last and how long ago (what it says: speak())
     const GC = env.guard || {};            // the map's description of this guard (W6): colours, a lamp instead of the flashlight
     const COAT = GC.coat || 0x2f3b52, CAP = GC.cap || 0x1d2433;
     this.group = new THREE.Group();
@@ -227,7 +228,7 @@ export class Patrol {
   get floor() { return this.env.level.floorIndex ? this.env.level.floorIndex(this.y) : 0; }
 
   investigate(x, z, f) {
-    if (this.state !== 'investigate' && this.state !== 'look') playGrunt(this.voice, 'curious');
+    if (this.state !== 'investigate' && this.state !== 'look') this.speak(this.state === 'react' ? 'searching' : 'hears', undefined, 'curious');
     this.state = this.env.alert.full ? 'hunt' : 'investigate';
     this.runFollow = false;
     this.goTo(x, z, f);
@@ -242,8 +243,8 @@ export class Patrol {
       return;
     }
     this.interrupt();
-    if (this.state !== 'investigate' && this.state !== 'look') playGrunt(this.voice, 'curious');
-    if (this.runLineT <= 0) { this.runLineT = CFG.sprint.lineEvery; this.env.say(S.sprint.guardLine); }
+    const b = this.state !== 'investigate' && this.state !== 'look' ? this.speak('hears', 'run', 'curious') : false;
+    if (this.runLineT <= 0) { this.runLineT = CFG.sprint.lineEvery; if (b !== 'said') this.env.say(S.sprint.guardLine); }   // a voiced line instead, when it spoke
     this.state = 'investigate'; this.timer = 0;
     this.runFollow = true; this.runRetarget = CFG.sprint.retarget;
     this.goTo(x, z, f);
@@ -254,7 +255,7 @@ export class Patrol {
   react(x, z, f) {
     this.interrupt();
     if (this.state === 'investigate' || this.state === 'look') { this.investigate(x, z, f); return; }
-    if (this.state !== 'react') this.timer = 0;
+    if (this.state !== 'react') { this.timer = 0; this.speak('hears'); }
     this.state = 'react';
     this.reactAt = [x, z, f];
   }
@@ -263,7 +264,7 @@ export class Patrol {
   // «?» over it; then back to its plan (not dropped: it does not stand up from the armchair for it).
   glance(x, z) {
     if (this.manual) return;
-    if (this.state !== 'glance') { this.taskTimer = this.timer; this.timer = 0; }   // its plan's own clock goes on afterwards
+    if (this.state !== 'glance') { this.taskTimer = this.timer; this.timer = 0; this.speak('hears'); }   // its plan's own clock goes on afterwards
     this.state = 'glance';
     this.glanceAt = [x, z];
   }
@@ -272,7 +273,7 @@ export class Patrol {
   heardShout(x, z, f) {
     if (this.manual || this.state === 'chase') return;
     this.interrupt();
-    playGrunt(this.voice, 'curious');
+    this.speak('alarm', 'shout', 'curious');   // «Миші не кричать!»
     this.state = 'investigate'; this.timer = 0;
     this.runFollow = true; this.runRetarget = CFG.sprint.retarget;   // at the hunt speed, like a running step
     this.goTo(x, z, f);
@@ -289,6 +290,7 @@ export class Patrol {
 
   hunt(x, z, f) {
     if (this.state === 'chase') return;
+    if (this.state !== 'hunt' && this.state !== 'look') this.speak('alarm');
     this.interrupt();
     this.state = 'hunt';
     if (x === undefined) [x, z, f] = this.env.nav.randomIndoor();
@@ -307,7 +309,7 @@ export class Patrol {
 
   startChase(player) {
     this.interrupt();
-    if (this.state !== 'chase') { playGrunt(this.voice, 'alarm'); this.seenCount++; }
+    if (this.state !== 'chase') { this.speak('chase', 'seen', 'alarm'); this.seenCount++; }
     this.state = 'chase';
     this.stay = false;
     this.lostT = 0;
@@ -324,6 +326,18 @@ export class Patrol {
     if (this.state === 'chase') return;
     this.hunt(x, z, f);
   }
+
+  // What it says (PR 2: systems/voices.js, env.bark): a line of `state` answering `cause` (by default the noise it heard
+  // last, for CFG.barks.causeLife s); a guard with no voice pack plays `grunt` instead («Гм?» / «Гей!»).
+  // Returns what env.bark answered ('said' | 'voiced' | false).
+  speak(state, cause, grunt) {
+    if (cause === undefined) cause = this.causeT <= CFG.barks.causeLife ? this.cause : '';
+    const b = this.env.bark ? this.env.bark(state, cause) : false;
+    if (!b && grunt) playGrunt(this.voice, grunt);
+    return b;
+  }
+  // the noise it heard best (systems/world.js): the cause of its next line
+  heard(kind) { this.cause = kind; this.causeT = 0; }
 
   // A noise event; returns true if heard (and reacts to it).
   hear(e, ey) {
@@ -388,7 +402,7 @@ export class Patrol {
     const player = this.target;
 
     let speed = P.walk, look = false;
-    this.runRetarget -= dt; this.runLineT -= dt; this.heardRunT -= dt;
+    this.runRetarget -= dt; this.runLineT -= dt; this.heardRunT -= dt; this.causeT += dt;
     this.dashing = false;
     if (this.dashWinded > 0 && this.state !== 'chase') this.dashWinded = Math.max(0, this.dashWinded - dt);
     if (this.state !== 'investigate') this.runFollow = false;
@@ -419,6 +433,7 @@ export class Patrol {
           else if (alert.full) this.hunt();
           else {   // nobody there: check the hiding spots nearby, then back to its own plans
             this.state = 'task'; this.queue.length = 0; this.timer = 0;
+            this.speak('givesUp'); if (this.env.event) this.env.event('givesUp');
             if (this.goal) this.brain.afterInvestigate(this.goal[0], this.goal[1]);
           }
         }
@@ -426,6 +441,7 @@ export class Patrol {
       case 'chase': {
         speed = P.chase * this.dash(dt, player);
         if (this.visible) {
+          this.speak('chase', 'seen');   // again while it runs after you (config/voice.js: once every 7 s at most)
           this.lostT = 0;
           this.lastSeen = { x: player.head.x, z: player.head.z };
           this.repathT -= dt;

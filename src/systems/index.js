@@ -60,6 +60,7 @@ import { levelStars } from './levelStars.js';
 import { howCard } from './howCard.js';
 import { levelHints } from './levelHints.js';
 import { travel } from './travel.js';
+import { voices } from './voices.js';
 
 export const SYSTEMS = [
   render,        // renderer, scene, lights, quality (phone), resize
@@ -102,6 +103,7 @@ export const SYSTEMS = [
   story,         // W7: the customer's and the crew's lines, notes, Домовики, Шепотун, the wardrobe's box
   menu,          // W17 S3: the main menu and its pages, ?page= links, the first-run microphone card
   guards,        // W6: the second guard (its step of the frame, its lamp's mask) and the radio chatter between the two
+  voices,        // PR 2: the voiced lines — the guards' calm lines and the lines that waited, Zoya's hints (after the guards)
   brightness,    // display brightness and «Надворі» (phone, PC): the picture only
   humanGuard,    // W15: «За сторожа» — the guard's pose and view, the bench, who won (after net and guards)
   micAuto,       // mic v2 stage 1 (Б1): the microphone back by itself (a tap), whether the round went without it

@@ -31,6 +31,7 @@ import { hud } from './hud.js';
 import { start } from './start.js';
 import { reach } from './reach.js';
 import { crewTools } from './crewTools.js';
+import { barks } from './voice.js';
 
 export const CFG = {
   round, dropZone, player, mic, breath, doors, loot, items, patrol, hearing, stealth, alert, lurker, scream, ripple, guard,
@@ -48,4 +49,5 @@ export const CFG = {
   start,   // the round's start: the banner, the sound, the chalk line
   reach,   // taking / pressing / opening only with no wall between (plan 2026-11-19)
   crewTools,   // the menu's guide to the helpers («Засоби бригади»)
+  barks,   // the voiced lines: pauses, priorities (plan 2026-12-12 §В.3)
 };

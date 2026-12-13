@@ -1672,4 +1672,24 @@ export default {
     copied: 'Copied',
     copyFailed: 'Couldn’t: select the text above',
   },
+  // the voiced lines' subtitles (see uk.js)
+  voice: {
+    langLabel: 'Voice language:',
+    lang: { game: 'as the game', uk: 'Ukrainian', en: 'English' },
+    petrovych: {
+      calm: ['Well then, old house, time for a nap?', 'Tea time. One small joy.', 'Quiet. Suspiciously quiet.'],
+      hears: ['Scratching… Mice?', 'Mice don’t stomp.', 'Cat? …I don’t have a cat.'],
+      searching: ['I’ll go look. Tea can wait.', 'Here, kitty… kitty…', 'It stood here. Now it doesn’t.'],
+      alarm: ['Control! It’s not the cat!', 'Mice don’t scream!', 'Control, a burglar! A real one!'],
+      chase: ['Stop! My tea’s going cold!', 'Put it back where it was!', 'Stop stomping! You’ll wake the house!'],
+      givesUp: ['Hearing things.', 'Mice. Definitely mice.', 'Gone. Back to my tea.'],
+      catches: ['So you’re the cat?', 'Got you. Tea?'],
+    },
+    zoya: {
+      start: ['Shhh. He’s putting the kettle on. Move.'],
+      listening: ['He’s listening. Freeze.'],
+      tooLoud: ['Shhh. That was not a whisper.'],
+      calm: ['Close one. Back to work.'],
+    },
+  },
 };

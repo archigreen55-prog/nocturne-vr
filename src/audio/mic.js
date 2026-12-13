@@ -4,7 +4,7 @@
 // The street (plan 2026-11-22-mic-noise): the level is measured in the speech band only (CFG.mic.band), the
 // boundaries stand on the live noise floor (audio/noiseFloor.js) at your calibrated distances from your silence,
 // and a voice is a level over the boundary that looks like speech (syllables or a sharp start), not a steady roar.
-import { audioContext, unlockAudio, setAudioSession } from './audio.js';
+import { audioContext, unlockAudio, setAudioSession, voiceTalking } from './audio.js';
 import { loadSetting, saveSetting, PREVIEW } from '../settings.js';
 import { CFG } from '../config/index.js';
 import { S } from '../i18n/index.js';
@@ -151,7 +151,7 @@ export class Mic {
   // the boundaries in effect right now: raised while the game is loud
   // raise: dB added while out of breath after running (systems/sprint.js), so real heavy breathing
   // into the microphone is not punished on top of the game's own breathing noise
-  get whisperEff() { return Math.max(this.whisperDb + (this.raise || 0), this.gameInMic + CFG.mic.maskWhisper); }
+  get whisperEff() { return Math.max(this.whisperDb + (this.raise || 0), this.gameInMic + CFG.mic.maskWhisper + (voiceTalking() ? CFG.mic.maskVoiceLine : 0)); }
   get shoutEff() { return Math.max(this.shoutDb, this.gameInMic + CFG.mic.maskShout, this.whisperEff + 3); }
   // W7 (Шепотун): a whisper = not silence and not a voice: above your calibrated silence by
   // CFG.story.whisperer.overFloor dB (uncalibrated: the voice boundary minus `uncalibrated`), above the
@@ -159,7 +159,7 @@ export class Mic {
   get whisperLow() {
     const W = CFG.story.whisperer, eff = this.whisperEff;
     const lo = this.personal ? Math.min(this.floorDb + W.overFloor, eff - 2) : eff - W.uncalibrated;
-    return Math.max(lo, this.gameInMic + 3);
+    return Math.max(lo, this.gameInMic + 3 + (voiceTalking() ? CFG.mic.maskVoiceLine : 0));   // PR 2: a recorded voice in the speaker is no whisper
   }
   get whispering() { return this.state === 'on' && !this.noMic && this.level === 'quiet' && this.t - (this.loudT ?? -1e9) > 0.5 && this.env >= this.whisperLow && this.env < this.whisperEff; }
   get masking() { return Math.max(0, this.whisperEff - this.whisperDb - (this.raise || 0)); }   // dB the whisper boundary is raised by the game

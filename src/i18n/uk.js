@@ -1718,4 +1718,26 @@ export default {
     copied: 'Скопійовано',
     copyFailed: 'Не вдалося — виділи текст вище',
   },
+  // the voiced lines (audio/voice/, src/audio/voiceList.js): the subtitles of what they say, in the game's language (the
+  // voice may be in another one: «Мова голосу»). One list per state, in the order of the files; the texts are the voice
+  // agent's (nocturne-vr-docs), without the stress marks the voices were made with.
+  voice: {
+    langLabel: 'Мова голосу:',
+    lang: { game: 'як у грі', uk: 'українська', en: 'англійська' },
+    petrovych: {
+      calm: ['Ну що, хато, подрімаємо?', 'Час чаю. Хоч якась радість.', 'Тихо. Аж підозріло тихо.'],
+      hears: ['Шкребеться… Миші?', 'Миші так не тупають.', 'Кіт? Та нема ж кота…'],
+      searching: ['Піду гляну. Чай почекає.', 'Киць-киць-киць…', 'Тут стояло. Тепер не стоїть.'],
+      alarm: ['Центральна! Це не кіт!', 'Миші не кричать!', 'Центральна, злодій! Справжній!'],
+      chase: ['Стій! Чай же холоне!', 'Постав, де стояло!', 'Не тупай! Хату розбудиш!'],
+      givesUp: ['Причулося.', 'Миші. Точно миші.', 'Утекли. Піду чай доп’ю.'],
+      catches: ['То це ти — мій кіт?', 'Є! Чаю хочеш?'],
+    },
+    zoya: {
+      start: ['Тссс. Він ставить чайник. Рухайся.'],
+      listening: ['Він слухає. Замри.'],
+      tooLoud: ['Тссс. Це вже не шепіт.'],
+      calm: ['Обійшлося. Працюємо далі.'],
+    },
+  },
 };

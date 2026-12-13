@@ -41,6 +41,8 @@ function crew(situation) {
   if (situation === 'guardNear') { if (now - local.guardNearT < C.guardNearEvery) return; }
   else if (local.said.has(situation)) return;
   if (situation !== 'alarm' && situation !== 'caught' && situation !== 'clean' && now - local.crewT < C.every) return;
+  // Zoya's voiced hint is on (systems/voices.js): her written line waits; the voiced one is the line (PR 2)
+  if (G.voices && G.voices.hintBusy()) return;
   const L = crewSays(situation);
   if (!L) return;
   local.said.add(situation); local.crewT = now;
@@ -230,7 +232,7 @@ export const story = {
     }
     if (loot.items.some((it) => it.inWardrobe && it.held)) local.stats.box = true;
     // Petrovych on the start of a round (the dacha's guard; the host's)
-    if (!local.houseSaid && round.t >= CFG.story.houseAfter && !G.isGuest && G.level.id === 'dacha' && G.patrol.state === 'task') { local.houseSaid = true; G.patrol.env.say(S.guard.say.house); }
+    if (!local.houseSaid && round.t >= CFG.story.houseAfter && !G.isGuest && G.level.id === 'dacha' && G.patrol.state === 'task') { local.houseSaid = true; if (G.patrol.env.bark('calm', '', { line: 0 }) !== 'said') G.patrol.env.say(S.guard.say.house); }   // PR 2: voiced (its calm line 0 is this text)
     // the crew's situations
     for (const it of hands.heldItems()) {
       if (it.throwable || it.prop || local.held.has(it)) continue;

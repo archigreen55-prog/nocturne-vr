@@ -39,7 +39,7 @@ export const heist = {
       // world
       loot.update(dt, G.players);
       if (G.caughtT < 0) {
-        if (patrol.update(dt, G.players) === 'caught') caught(patrol.caughtWho);
+        if (patrol.update(dt, G.players) === 'caught') { patrol.speak('catches'); caught(patrol.caughtWho); }
         lurker.update(dt, G.players);
       }
       alert.update(dt);

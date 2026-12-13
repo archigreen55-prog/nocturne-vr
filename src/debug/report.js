@@ -7,6 +7,7 @@ import { bindPress } from '../ui/press.js';
 import { S } from '../i18n/index.js';
 import { CFG } from '../config/index.js';
 import { sampleState } from '../audio/samples.js';
+import { G } from '../systems/state.js';
 
 const RING = 7200;          // frame times kept (~60 s at 120 Hz)
 const MINUTES = 30;         // per-minute FPS kept
@@ -121,6 +122,7 @@ export function buildReport(ctx) {
     gl: glInfo(ctx.renderer),
     audio: ac ? { state: ac.state, sampleRate: ac.sampleRate, baseLatency: ac.baseLatency, outputLatency: ac.outputLatency } : 'not started',
     sounds: { ...sampleState, failed: sampleState.failed.slice(0, 5) },   // the recorded sounds (audio/samples.js): loaded, failed, played, missed
+    voices: G.voices ? G.voices.state() : null,   // PR 2: the voice's language, the round's last lines (who, state, line, cause), Zoya's hints
     mic: micInfo(ctx.mic),
     perf: { ...ctx.frames.summary(), drawCalls: ctx.perf.calls, triangles: ctx.perf.tris, gpuMs: ctx.perf.gpuMs, cpuMs: ctx.perf.cpuMs },
     game: ctx.game,
