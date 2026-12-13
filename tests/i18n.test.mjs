@@ -101,7 +101,7 @@ test('another language is one file: src/i18n/xx.js picked with ?lang=xx and reme
 `);
     const ctx = await newContext(browser, LAND);
     let { page, errors } = await open(ctx, site.base + '?lang=xx');
-    await page.waitForSelector('#start[data-ready]');   // the sounds load first
+    await page.waitForSelector('#start[data-ready]', { state: 'attached' });   // the sounds load first
     assert.equal(await page.textContent('#start'), 'Play');
     assert.equal(await page.textContent('[data-t="start.h.mic"]'), '1. Microphone');
     assert.equal(await page.textContent('[data-t="start.label.contract"]'), 'Замовлення:', 'missing key: Ukrainian');
@@ -115,7 +115,7 @@ test('another language is one file: src/i18n/xx.js picked with ?lang=xx and reme
     await page.close();
     // remembered on this device
     ({ page, errors } = await open(ctx, site.base));
-    await page.waitForSelector('#start[data-ready]');   // the sounds load first
+    await page.waitForSelector('#start[data-ready]', { state: 'attached' });   // the sounds load first
     assert.equal(await page.textContent('#start'), 'Play');
     await page.close();
     // back to Ukrainian

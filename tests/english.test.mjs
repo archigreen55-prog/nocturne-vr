@@ -69,7 +69,7 @@ test('language: an English browser gets English (and keeps it), a Ukrainian or R
   let { page, errors } = await open(ctx, base + '?page=settings');   // a page link: no splash, no microphone card
   const cdp = await ctx.newCDPSession(page);
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
-  await page.waitForSelector('#start[data-ready]');   // the sounds load first
+  await page.waitForSelector('#start[data-ready]', { state: 'attached' });   // the sounds load first
   assert.equal(await page.textContent('#start'), 'Play');
   assert.equal(await page.textContent('[data-go="settings"]'), 'Settings');
   assert.equal(await page.getAttribute('#privacylink', 'href'), 'privacy-en.html');
@@ -97,7 +97,7 @@ test('language: an English browser gets English (and keeps it), a Ukrainian or R
     if (seed) await ctx.addInitScript((s) => { if (!sessionStorage.getItem('seeded')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); sessionStorage.setItem('seeded', '1'); } }, seed);
     ({ page } = await open(ctx, base));
     assert.equal(await page.evaluate(() => document.documentElement.lang), want, `${locale}${seed ? ' with saved data' : ''}`);
-    await page.waitForSelector('#start[data-ready]');   // the sounds load first
+    await page.waitForSelector('#start[data-ready]', { state: 'attached' });   // the sounds load first
     assert.equal(await page.textContent('#start'), want === 'en' ? 'Play' : 'Грати');
     await ctx.close();
   }
