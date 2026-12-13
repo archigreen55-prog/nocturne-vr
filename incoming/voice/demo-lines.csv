@@ -1,0 +1,49 @@
+id,file,video,line,character,language,text,key,voice
+bark_petrovych_calm_1_uk,bark_petrovych_calm_1_uk.mp3,demo,1,petrovych,uk,"Ну що, хато, подрімаємо?",guard.bark.petrovych.calm[0],petrovych
+bark_petrovych_calm_1_en,bark_petrovych_calm_1_en.mp3,demo,1,petrovych,en,"Well then, old house, time for a nap?",guard.bark.petrovych.calm[0],petrovych
+bark_petrovych_calm_2_uk,bark_petrovych_calm_2_uk.mp3,demo,2,petrovych,uk,Час чаю. Хоч якась радість.,guard.bark.petrovych.calm[1],petrovych
+bark_petrovych_calm_2_en,bark_petrovych_calm_2_en.mp3,demo,2,petrovych,en,Tea time. One small joy.,guard.bark.petrovych.calm[1],petrovych
+bark_petrovych_calm_3_uk,bark_petrovych_calm_3_uk.mp3,demo,3,petrovych,uk,Тихо. Аж підозріло тихо.,guard.bark.petrovych.calm[2],petrovych
+bark_petrovych_calm_3_en,bark_petrovych_calm_3_en.mp3,demo,3,petrovych,en,Quiet. Suspiciously quiet.,guard.bark.petrovych.calm[2],petrovych
+bark_petrovych_hears_1_uk,bark_petrovych_hears_1_uk.mp3,demo,4,petrovych,uk,Шкребеться… Миші?,guard.bark.petrovych.hears[0],petrovych
+bark_petrovych_hears_1_en,bark_petrovych_hears_1_en.mp3,demo,4,petrovych,en,Scratching… Mice?,guard.bark.petrovych.hears[0],petrovych
+bark_petrovych_hears_2_uk,bark_petrovych_hears_2_uk.mp3,demo,5,petrovych,uk,Миші так не тупають.,guard.bark.petrovych.hears[1],petrovych
+bark_petrovych_hears_2_en,bark_petrovych_hears_2_en.mp3,demo,5,petrovych,en,Mice don’t stomp.,guard.bark.petrovych.hears[1],petrovych
+bark_petrovych_hears_3_uk,bark_petrovych_hears_3_uk.mp3,demo,6,petrovych,uk,Кіт? Та нема ж кота…,guard.bark.petrovych.hears[2],petrovych
+bark_petrovych_hears_3_en,bark_petrovych_hears_3_en.mp3,demo,6,petrovych,en,Cat? …I don’t have a cat.,guard.bark.petrovych.hears[2],petrovych
+bark_petrovych_searching_1_uk,bark_petrovych_searching_1_uk.mp3,demo,7,petrovych,uk,Піду гляну. Чай почекає.,guard.bark.petrovych.searching[0],petrovych
+bark_petrovych_searching_1_en,bark_petrovych_searching_1_en.mp3,demo,7,petrovych,en,I’ll go look. Tea can wait.,guard.bark.petrovych.searching[0],petrovych
+bark_petrovych_searching_2_uk,bark_petrovych_searching_2_uk.mp3,demo,8,petrovych,uk,Киць-киць-киць…,guard.bark.petrovych.searching[1],petrovych
+bark_petrovych_searching_2_en,bark_petrovych_searching_2_en.mp3,demo,8,petrovych,en,"Here, kitty… kitty…",guard.bark.petrovych.searching[1],petrovych
+bark_petrovych_searching_3_uk,bark_petrovych_searching_3_uk.mp3,demo,9,petrovych,uk,Тут стояло. Тепер не стоїть.,guard.bark.petrovych.searching[2],petrovych
+bark_petrovych_searching_3_en,bark_petrovych_searching_3_en.mp3,demo,9,petrovych,en,It stood here. Now it doesn’t.,guard.bark.petrovych.searching[2],petrovych
+bark_petrovych_alarm_1_uk,bark_petrovych_alarm_1_uk.mp3,demo,10,petrovych,uk,Центральна! Це не кіт!,guard.bark.petrovych.alarm[0],petrovych
+bark_petrovych_alarm_1_en,bark_petrovych_alarm_1_en.mp3,demo,10,petrovych,en,Control! It’s not the cat!,guard.bark.petrovych.alarm[0],petrovych
+bark_petrovych_alarm_2_uk,bark_petrovych_alarm_2_uk.mp3,demo,11,petrovych,uk,Миші не кричать!,guard.bark.petrovych.alarm[1],petrovych
+bark_petrovych_alarm_2_en,bark_petrovych_alarm_2_en.mp3,demo,11,petrovych,en,Mice don’t scream!,guard.bark.petrovych.alarm[1],petrovych
+bark_petrovych_alarm_3_uk,bark_petrovych_alarm_3_uk.mp3,demo,12,petrovych,uk,"Центральна, злодій! Справжній!",guard.bark.petrovych.alarm[2],petrovych
+bark_petrovych_alarm_3_en,bark_petrovych_alarm_3_en.mp3,demo,12,petrovych,en,"Control, a burglar! A real one!",guard.bark.petrovych.alarm[2],petrovych
+bark_petrovych_chase_1_uk,bark_petrovych_chase_1_uk.mp3,demo,13,petrovych,uk,Стій! Чай же холоне!,guard.bark.petrovych.chase[0],petrovych
+bark_petrovych_chase_1_en,bark_petrovych_chase_1_en.mp3,demo,13,petrovych,en,Stop! My tea’s going cold!,guard.bark.petrovych.chase[0],petrovych
+bark_petrovych_chase_2_uk,bark_petrovych_chase_2_uk.mp3,demo,14,petrovych,uk,"Постав, де стояло!",guard.bark.petrovych.chase[1],petrovych
+bark_petrovych_chase_2_en,bark_petrovych_chase_2_en.mp3,demo,14,petrovych,en,Put it back where it was!,guard.bark.petrovych.chase[1],petrovych
+bark_petrovych_chase_3_uk,bark_petrovych_chase_3_uk.mp3,demo,15,petrovych,uk,Не тупай! Хату розбудиш!,guard.bark.petrovych.chase[2],petrovych
+bark_petrovych_chase_3_en,bark_petrovych_chase_3_en.mp3,demo,15,petrovych,en,Stop stomping! You’ll wake the house!,guard.bark.petrovych.chase[2],petrovych
+bark_petrovych_givesup_1_uk,bark_petrovych_givesup_1_uk.mp3,demo,16,petrovych,uk,Причулося.,guard.bark.petrovych.givesUp[0],petrovych
+bark_petrovych_givesup_1_en,bark_petrovych_givesup_1_en.mp3,demo,16,petrovych,en,Hearing things.,guard.bark.petrovych.givesUp[0],petrovych
+bark_petrovych_givesup_2_uk,bark_petrovych_givesup_2_uk.mp3,demo,17,petrovych,uk,Миші. Точно миші.,guard.bark.petrovych.givesUp[1],petrovych
+bark_petrovych_givesup_2_en,bark_petrovych_givesup_2_en.mp3,demo,17,petrovych,en,Mice. Definitely mice.,guard.bark.petrovych.givesUp[1],petrovych
+bark_petrovych_givesup_3_uk,bark_petrovych_givesup_3_uk.mp3,demo,18,petrovych,uk,Утекли. Піду чай доп’ю.,guard.bark.petrovych.givesUp[2],petrovych
+bark_petrovych_givesup_3_en,bark_petrovych_givesup_3_en.mp3,demo,18,petrovych,en,Gone. Back to my tea.,guard.bark.petrovych.givesUp[2],petrovych
+bark_petrovych_catches_1_uk,bark_petrovych_catches_1_uk.mp3,demo,19,petrovych,uk,То це ти — мій кіт?,guard.bark.petrovych.catches[0],petrovych
+bark_petrovych_catches_1_en,bark_petrovych_catches_1_en.mp3,demo,19,petrovych,en,So you’re the cat?,guard.bark.petrovych.catches[0],petrovych
+bark_petrovych_catches_2_uk,bark_petrovych_catches_2_uk.mp3,demo,20,petrovych,uk,Є! Чаю хочеш?,guard.bark.petrovych.catches[1],petrovych
+bark_petrovych_catches_2_en,bark_petrovych_catches_2_en.mp3,demo,20,petrovych,en,Got you. Tea?,guard.bark.petrovych.catches[1],petrovych
+hint_zoya_start_uk,hint_zoya_start_uk.mp3,demo,1,zoya,uk,Тссс. Він ставить чайник. Рухайся.,crew.hint.zoya.start,zoya
+hint_zoya_start_en,hint_zoya_start_en.mp3,demo,1,zoya,en,Shhh. He's putting the kettle on. Move.,crew.hint.zoya.start,zoya
+hint_zoya_listening_uk,hint_zoya_listening_uk.mp3,demo,2,zoya,uk,Він слухає. Замри.,crew.hint.zoya.listening,zoya
+hint_zoya_listening_en,hint_zoya_listening_en.mp3,demo,2,zoya,en,He’s listening. Freeze.,crew.hint.zoya.listening,zoya
+hint_zoya_tooloud_uk,hint_zoya_tooloud_uk.mp3,demo,3,zoya,uk,Тссс. Це вже не шепіт.,crew.hint.zoya.tooLoud,zoya
+hint_zoya_tooloud_en,hint_zoya_tooloud_en.mp3,demo,3,zoya,en,Shhh. That was not a whisper.,crew.hint.zoya.tooLoud,zoya
+hint_zoya_calm_uk,hint_zoya_calm_uk.mp3,demo,4,zoya,uk,Обійшлося. Працюємо далі.,crew.hint.zoya.calm,zoya
+hint_zoya_calm_en,hint_zoya_calm_en.mp3,demo,4,zoya,en,Close one. Back to work.,crew.hint.zoya.calm,zoya
