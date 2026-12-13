@@ -145,6 +145,7 @@ export const startScreen = {
     }
     const vrButton = VRButton.createButton(renderer);
     vrButton.id = 'vrbutton';
+    vrButton.disabled = true;   // until the sounds are in, like «Грати» (below)
     vrButton.addEventListener('click', () => { unlockAudio(); ensureMic({ ask: true }); }, true);   // Б1: before the headset (the dialog may be out of reach inside)
     // phones: no "Enter VR" (Android may offer Cardboard) and no laptop play (it needs a mouse)
     if (G.MODE.mode !== 'phone') {
@@ -155,11 +156,18 @@ export const startScreen = {
       else if (G.MODE.mode !== 'vr') xr.isSessionSupported('immersive-vr').then((ok) => { if (!ok) vrButton.hidden = true; }, () => { vrButton.hidden = true; });
     }
     else {
-      $('start').textContent = S.start.play;
       // the settings (look speed, breath, HUD, vibration) are wired with the pause menu (systems/phone.js)
       // T6 (decision P-T6.2 A): no «До фургона» / «Новий раунд» on the «Грати» page (the pause and the board have them)
     }
     showMode();
+    // the recorded sounds are in (audio/samples.js): «Грати» and the headset's button can start a round now; a file that
+    // did not come after its retries stays silent, and the player is told (there is no synthesised stand-in)
+    start.sounds.then((st) => {
+      vrButton.disabled = false;
+      if (G.MODE.mode === 'phone') $('start').textContent = S.start.play;
+      if (st.failed.length) flash(S.start.soundsFailed, 8, '#ffb347');
+      syncStartScreen();
+    });
     // phone: the service worker (offline, updates) and installing to the home screen (src/platform/pwa.js)
     if (G.PHONE) setupPwa({ phone: true, ios: G.IOS, preview: PREVIEW });
     prepareReport().then(() => { G.MODE = refineAndroid(G.MODE, deviceData()); showMode(); });

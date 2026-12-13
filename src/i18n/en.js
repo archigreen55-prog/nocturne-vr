@@ -608,6 +608,7 @@ export default {
     back: 'Back',
   },
   start: {
+    soundsFailed: 'Some of the game’s sounds didn’t load. Reload the page when you’re online.',
     headphones: 'Play with headphones. Your neighbors aren’t Petrovych.',
     version: (v, preview) => `version ${v}${preview ? ' · test build' : ''}`,
     contractInfo: (brief, goal, bonus, records) => `${brief} ★ ${goal} · ★★ ${bonus} · ★★★ on hard. `

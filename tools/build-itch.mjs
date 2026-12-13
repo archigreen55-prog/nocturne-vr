@@ -13,7 +13,7 @@
 // are the commit's time).
 //
 // In the zip: index.html, privacy.html, privacy-en.html, manifest.webmanifest, version.json and the folders src/, vendor/,
-// fonts/ (with the fonts' licence), icons/. Not: tests/, tools/, docs/, .github/, README, package files,
+// fonts/ (with the fonts' licence), icons/, audio/ (the recorded sounds, with their licences). Not: tests/, tools/, docs/, .github/, README, package files,
 // og.png (the link card's picture is on the main site), sw.js (on itch.io the game does not register it:
 // src/platform/embed.js).
 // Checked before writing: index.html at the root; itch.io's limits (at most 1000 files, a path at most 240
@@ -29,7 +29,7 @@ import { createHash } from 'node:crypto';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const ROOT_FILES = ['index.html', 'privacy.html', 'privacy-en.html', 'manifest.webmanifest', 'version.json'];
-export const DIRS = ['src', 'vendor', 'fonts', 'icons'];
+export const DIRS = ['src', 'vendor', 'fonts', 'icons', 'audio'];
 export const LIMITS = { files: 1000, path: 240, file: 200 * 1024 * 1024, total: 500 * 1024 * 1024 };
 const NEVER = /^(tests|tools|docs|\.github|node_modules|dist|_site)\/|^(sw\.js|og\.png|package(-lock)?\.json|README\.md|CONTRIBUTING-agents\.md|\.gitignore|\.nojekyll)$/;
 
@@ -113,6 +113,18 @@ export function check(files) {
   if (set.has('src/config/crewTools.js')) {
     const js = text('src/config/crewTools.js'), dir = /imgDir:\s*'([^']+)'/.exec(js);
     if (dir) for (const m of js.matchAll(/\bimg:\s*'([^']+)'/g)) ref('index.html', dir[1] + m[1], 'crew picture');
+  }
+  // the recorded sounds (src/audio/sfxList.js: name: { files: v('<name>', <n>) } = <name>-1.mp3 … <name>-<n>.mp3 in SFX_DIR):
+  // each is in the zip with this letter case, and nothing in the sounds' folder is left unnamed
+  if (set.has('src/audio/sfxList.js')) {
+    const js = text('src/audio/sfxList.js'), dir = (/SFX_DIR = '([^']+)'/.exec(js) || [])[1];
+    const named = new Set();
+    if (!dir) errors.push('src/audio/sfxList.js: no SFX_DIR');
+    else {
+      if (js.split(/\bfiles:/).length - 1 !== [...js.matchAll(/\bfiles:\s*v\('([\w-]+)',\s*(\d+)\)/g)].length) errors.push("src/audio/sfxList.js: every files: must be v('<name>', <n>) (the zip check reads them)");
+      for (const m of js.matchAll(/\bfiles:\s*v\('([\w-]+)',\s*(\d+)\)/g)) for (let i = 1; i <= +m[2]; i++) { named.add(`${dir}${m[1]}-${i}.mp3`); ref('index.html', `${dir}${m[1]}-${i}.mp3`, 'sound'); }
+      for (const f of set) if (f.startsWith(dir) && !named.has(f)) errors.push(`${f}: a sound file src/audio/sfxList.js does not name`);
+    }
   }
   return errors;
 }

@@ -614,6 +614,7 @@ export default {
     back: 'Назад',
   },
   start: {
+    soundsFailed: 'Частина звуків гри не завантажилась. Перезавантаж сторінку, коли буде інтернет.',
     headphones: 'Грай у навушниках. Твої сусіди — не Петрович.',   // W7 (story-bible §9, ризик 16)
     version: (v, preview) => `версія ${v}${preview ? ' · тестова' : ''}`,
     contractInfo: (brief, goal, bonus, records) => `${brief} ★ ${goal} · ★★ ${bonus} · ★★★ на важкому. `

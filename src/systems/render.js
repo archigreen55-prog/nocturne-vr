@@ -27,7 +27,7 @@ function onResize() {
 export const render = {
   id: 'render',
   init() {
-    $('version').textContent = S.start.version(VERSION, PREVIEW);
+    $('version').textContent = $('version').title = S.start.version(VERSION, PREVIEW);
     // vr / phone / pc (src/platform/mode.js)
     G.MODE = currentMode();
 

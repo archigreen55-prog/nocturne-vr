@@ -30,7 +30,7 @@ export async function runCalibration(mic, onStep, { phone = false, game = phone,
     const t0 = performance.now();
     const timer = setInterval(() => onStep({ i, step: s, phase: 'rec', left: Math.max(0, s.secs - (performance.now() - t0) / 1000), total }), 100);
     if (s.game) {
-      if (playGame) playGame();
+      if (playGame) await playGame();   // it waits for the recorded sounds (systems/flatScreen.js), then the window starts
       const r = await mic.measure(s.secs, s.pct, true);
       m.game = r.db; m.gameBus = r.bus;
     } else m[s.id] = await mic.measure(s.secs, s.pct);

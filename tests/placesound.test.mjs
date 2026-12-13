@@ -87,6 +87,7 @@ test('crickets: two of them (near and far) in the yard; each sings one of 5 diff
     const C = g.CFG.placeSound; for (const z of ['yard', 'lane']) { C.ambience.wind[z] = 0; C.ambience.traffic[z] = 0; }
     A.unlockAudio(); await new Promise((x) => setTimeout(x, 300));
     const lvl = async (fn, ms) => (await window.__busMeter.measure(fn, ms)).peak;   // on the audio thread (tests/busMeter.mjs)
+    await (await import('./src/audio/samples.js')).loadSamples();   // the step is a recording: loaded at boot (audio/samples.js)
     out.step = await lvl(() => A.playStep(new A.Voice3D(1, false), 1), 400);
     const amb = new P.PlaceAmbience(); amb.update(0.1, 'yard', true); await new Promise((x) => setTimeout(x, 3000));
     out.song = await lvl(async () => { const t0 = performance.now(); while (performance.now() - t0 < 14000) { amb.update(0.05, 'yard', true); await new Promise((x) => setTimeout(x, 8)); } }, 0);   // update() is the game's 10 Hz tick: it schedules the bouts

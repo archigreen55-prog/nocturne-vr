@@ -7,16 +7,17 @@ import { ensureFullscreen } from '../platform/screen.js';
 import { Hud } from '../ui/hud.js';
 import { pressHooks } from '../ui/press.js';
 import { unlockAudio, gameBusDb, playSampleSounds } from '../audio/audio.js';
+import { loadSamples } from '../audio/samples.js';
 import { G, $ } from './state.js';
 import { fx } from './messages.js';
 
-// the sample of game sounds (calibration step "Звуки гри", "Перевірити звук")
+// the sample of game sounds (calibration step "Звуки гри", "Перевірити звук"). It waits for the recorded sounds
+// (audio/samples.js): the calibration measures how loud the game is in the microphone with the real ones, never with a
+// gap where a step should be. Resolves with the sample's length in s once it has started (0: no audio).
 export function playGame() {
   const c = unlockAudio();
-  if (!c) return 0;
-  if (c.state === 'running') return playSampleSounds();
-  c.resume().then(() => playSampleSounds(), () => {});
-  return 3.2;
+  if (!c) return Promise.resolve(0);
+  return loadSamples().then(() => (c.state === 'running' ? playSampleSounds() : c.resume().then(() => playSampleSounds(), () => 0)));
 }
 // phone: portrait while playing = paused behind "rotate the phone"
 export const rotateBlocked = () => !!G.touch && G.playingDesktop && innerHeight > innerWidth;

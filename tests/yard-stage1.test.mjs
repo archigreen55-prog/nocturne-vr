@@ -158,6 +158,7 @@ test('yard stage 1: new sounds are quiet on the shared bus — a splash is under
     const out = { state: c && c.state };
     const lvl = (fn, ms) => window.__busMeter.measure(fn, ms);   // { peak, mean } of gameBusDb(), on the audio thread (tests/busMeter.mjs)
     const v = new A.Voice3D(1, false);
+    await (await import('./src/audio/samples.js')).loadSamples();   // the step is a recording: loaded at boot (audio/samples.js)
     out.step = await lvl(() => A.playStep(v, 1), 400);
     out.splash = await lvl(() => P.playSplash({ x: 0, y: 0.05, z: 1 }, 1, 1), 500);
     out.splashSpeaker = await lvl(() => P.playSplash({ x: 0, y: 0.05, z: 1 }, 1, g.CFG.placeSound.speakerK), 500);

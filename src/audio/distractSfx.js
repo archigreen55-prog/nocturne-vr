@@ -1,7 +1,8 @@
-// Sounds of W2a (synthesised, through the game's shared bus): a can clattering and rolling, a
+// Sounds of W2a (through the game's shared bus): a can clattering and rolling (a recording, ./samples.js), a
 // bottle breaking, the radio's jingle and chatter, the house phone, the breaker's clack, the guard's
-// «Ай!». Kept apart from audio.js on purpose (W16 replaces them with samples).
+// «Ай!» (still synthesised: plan 2026-12-10-real-sounds replaces them one by one). Kept apart from audio.js on purpose.
 import { audioContext, Voice3D } from './audio.js';
+import { playSample } from './samples.js';
 
 let buf = null;
 const ready = () => { const c = audioContext(); return c && c.state === 'running' ? c : null; };
@@ -47,15 +48,9 @@ function oneShot(pos, occluded, seconds, build) {
   setTimeout(() => v.dispose(), (seconds + 0.5) * 1000);
 }
 
-// a tin can: a bright clank, a few bounces, a short roll
+// a tin can: it hits the floor, bounces and rolls (a recording; k scales it)
 export function playCan(pos, occluded, k = 1) {
-  oneShot(pos, occluded, 1.4, (c, dst, t) => {
-    for (const [d, g] of [[0, 0.32], [0.14, 0.2], [0.26, 0.12], [0.34, 0.07]]) {
-      tone(c, dst, t + d, 'square', 1900 + Math.random() * 300, 1500, 0.05, g * k);
-      burst(c, dst, t + d, 0.05, 'highpass', 3500, 0.8, g * 0.7 * k);
-    }
-    burst(c, dst, t + 0.4, 0.9, 'bandpass', 2400, 6, 0.05 * k, 0.05);   // rolling
-  });
+  oneShot(pos, occluded, 1.5, (c, dst) => playSample(c, dst, 'can', { gain: k }));
 }
 // a bottle smashing
 export function playBottle(pos, occluded) {

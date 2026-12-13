@@ -6,6 +6,7 @@ import { allSettings, PREVIEW } from '../settings.js';
 import { bindPress } from '../ui/press.js';
 import { S } from '../i18n/index.js';
 import { CFG } from '../config/index.js';
+import { sampleState } from '../audio/samples.js';
 
 const RING = 7200;          // frame times kept (~60 s at 120 Hz)
 const MINUTES = 30;         // per-minute FPS kept
@@ -119,6 +120,7 @@ export function buildReport(ctx) {
     webxr: cache.xr,
     gl: glInfo(ctx.renderer),
     audio: ac ? { state: ac.state, sampleRate: ac.sampleRate, baseLatency: ac.baseLatency, outputLatency: ac.outputLatency } : 'not started',
+    sounds: { ...sampleState, failed: sampleState.failed.slice(0, 5) },   // the recorded sounds (audio/samples.js): loaded, failed, played, missed
     mic: micInfo(ctx.mic),
     perf: { ...ctx.frames.summary(), drawCalls: ctx.perf.calls, triangles: ctx.perf.tris, gpuMs: ctx.perf.gpuMs, cpuMs: ctx.perf.cpuMs },
     game: ctx.game,
