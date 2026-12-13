@@ -22,7 +22,7 @@ import { CFG } from '../config/index.js';
 import { S } from '../i18n/index.js';
 import { Barks, causeOf, hasPack } from '../audio/barks.js';
 import { VOICES, voiceFile } from '../audio/voiceList.js';
-import { voiceLang, voiceChoice, setVoiceChoice } from '../audio/voiceLang.js';
+import { voiceLang, voiceChoice, setVoiceChoice, VOICE_CHOICES } from '../audio/voiceLang.js';
 import { voiceBuffer, loadSamples } from '../audio/samples.js';
 import { playVoiceLine } from '../audio/audio.js';
 
@@ -111,6 +111,12 @@ export const voices = {
     const sel = typeof document !== 'undefined' && document.getElementById('voicelang');
     if (!sel) return;
     sel.value = voiceChoice();
+    // the header's button: «Голос: як у грі» → «Голос: УКР» → «Голос: ENG» → …
+    const btn = document.getElementById('voicelangbtn');
+    const show = () => { if (btn) btn.textContent = `${S.voice.langLabel} ${S.voice.lang[sel.value] || sel.value}`; };
+    show();
+    if (btn) btn.addEventListener('click', () => { sel.value = VOICE_CHOICES[(VOICE_CHOICES.indexOf(sel.value) + 1) % VOICE_CHOICES.length]; sel.dispatchEvent(new Event('change')); });
+    sel.addEventListener('change', show);
     sel.addEventListener('change', () => {
       setVoiceChoice(sel.value);
       const btns = ['start', 'vrbutton'].map((id) => document.getElementById(id)).filter((b) => b && !b.disabled);

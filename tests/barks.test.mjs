@@ -187,15 +187,18 @@ test('«Мова голосу»: as the game (UK game → UK voice, EN game → 
   // the setting: Ukrainian voice
   const sw = await page.evaluate(async () => {
     const sel = document.getElementById('voicelang'), st = document.getElementById('start');
-    sel.value = 'uk'; sel.dispatchEvent(new Event('change'));
-    const during = st.disabled;
+    // the header's button goes round: as the game → УКР
+    const btn = document.getElementById('voicelangbtn'), t0 = btn.textContent;
+    btn.click();
+    const during = st.disabled, t1 = btn.textContent;
     const S = await import('./src/audio/samples.js'); await S.loadSamples();
     await new Promise((r) => setTimeout(r, 50));
-    return { during, after: st.disabled, saved: localStorage.getItem('nocturne.voiceLang') };
+    return { during, after: st.disabled, saved: localStorage.getItem('nocturne.voiceLang'), t0, t1, sel: sel.value };
   });
   assert.equal(sw.during, true, 'the start button waits for the Ukrainian pack');
   assert.equal(sw.after, false);
   assert.equal(sw.saved, '"uk"');
+  assert.deepEqual([sw.t0, sw.t1, sw.sel], ['Voice: as game', 'Voice: УКР', 'uk'], 'the button says the choice');
   const en2 = await page.evaluate(async () => {
     const g = window.__game, P = g.patrol, S = await import('./src/audio/samples.js');
     g.newRound(); g.playing = true; g.sim(0.3);

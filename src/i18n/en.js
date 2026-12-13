@@ -1674,8 +1674,9 @@ export default {
   },
   // the voiced lines' subtitles (see uk.js)
   voice: {
-    langLabel: 'Voice language:',
-    lang: { game: 'as the game', uk: 'Ukrainian', en: 'English' },
+    langTitle: 'Voice language',
+    langLabel: 'Voice:',
+    lang: { game: 'as game', uk: 'УКР', en: 'ENG' },
     petrovych: {
       calm: ['Well then, old house, time for a nap?', 'Tea time. One small joy.', 'Quiet. Suspiciously quiet.'],
       hears: ['Scratching… Mice?', 'Mice don’t stomp.', 'Cat? …I don’t have a cat.'],

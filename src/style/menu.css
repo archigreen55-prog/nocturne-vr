@@ -445,6 +445,11 @@ body.set-over-pause #overlay { z-index: 14; background: rgba(5, 8, 16, .97); }
 #overlay .set-lang .seg { width: 124px; gap: 4px; }
 #overlay .set-lang .seg button { min-height: 36px; padding: 4px 6px; font-size: 13px; }
 #overlay .set-lang + .set-resume { margin-left: 0; }
+/* PR 2: «Голос: як у грі / УКР / ENG» beside the game's language; the game's language keeps its place on the right */
+/* one button that goes round the three choices (the header has no room for three more buttons on a small phone) */
+#overlay .set-voice { margin-left: auto; min-height: 36px; padding: 4px 10px; font: 800 13px/1 system-ui, sans-serif; white-space: nowrap; }
+#overlay .set-voice ~ .set-lang { margin-left: 8px; }
+@media (max-width: 560px), (orientation: portrait) { #overlay .pg-head:has(.set-voice) { flex-wrap: wrap; row-gap: 6px; } }
 @media (max-width: 560px), (orientation: portrait) {
   #overlay .set-cols { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: 1fr; }
 }

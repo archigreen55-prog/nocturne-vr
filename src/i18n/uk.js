@@ -1722,8 +1722,10 @@ export default {
   // voice may be in another one: «Мова голосу»). One list per state, in the order of the files; the texts are the voice
   // agent's (nocturne-vr-docs), without the stress marks the voices were made with.
   voice: {
-    langLabel: 'Мова голосу:',
-    lang: { game: 'як у грі', uk: 'українська', en: 'англійська' },
+    // PR 2: in the settings' header, beside the game's language (УКР / ENG): the voices' language
+    langTitle: 'Мова голосу',
+    langLabel: 'Голос:',
+    lang: { game: 'як у грі', uk: 'УКР', en: 'ENG' },
     petrovych: {
       calm: ['Ну що, хато, подрімаємо?', 'Час чаю. Хоч якась радість.', 'Тихо. Аж підозріло тихо.'],
       hears: ['Шкребеться… Миші?', 'Миші так не тупають.', 'Кіт? Та нема ж кота…'],
