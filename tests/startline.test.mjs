@@ -96,6 +96,7 @@ test('start sound: three knocks and a bell, no louder than 6 dB under the patrol
     const c = A.unlockAudio(); await new Promise((x) => setTimeout(x, 300));
     const lvl = async (fn, ms) => (await window.__busMeter.measure(fn, ms)).peak;
     const out = { state: c && c.state };
+    await (await import('./src/audio/samples.js')).loadSamples();   // the step is a recording: loaded at boot (audio/samples.js)
     out.step = await lvl(() => A.playStep(new A.Voice3D(1, false), 1), 400);
     out.go = await lvl(() => Go.playGo(1), 2600);
     out.speaker = await lvl(() => Go.playGo(g.CFG.placeSound.speakerK), 2600);

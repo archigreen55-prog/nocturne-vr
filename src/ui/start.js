@@ -6,6 +6,7 @@ import { deniedHelp, promptHelp, HOLD_TEXT, IOS_SOUND } from '../audio/micHelp.j
 import { bindPress } from './press.js';
 import { EMBEDDED, ownTabUrl } from '../platform/embed.js';
 import { S, LANG } from '../i18n/index.js';
+import { loadSamples } from '../audio/samples.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -147,13 +148,19 @@ export function setupStartScreen({ mic, onPlay, onMicOn, onChange, phone = false
 
   const play = () => { if (!startBtn.disabled) onPlay(); };
   startBtn.addEventListener('click', play);
-  startBtn.disabled = false; startBtn.dataset.ready = '1';   // loaded (systems/playPage.js may still disable it: a closed level)
-  startBtn.textContent = S.start.playPc;
+  // loaded once the recorded sounds are in too (audio/samples.js: no round starts without its sounds); until then the
+  // button keeps «Заводимо фургон…". systems/playPage.js may still disable it: a closed level
+  const sounds = loadSamples().then((st) => {
+    startBtn.disabled = false; startBtn.dataset.ready = '1';
+    startBtn.textContent = S.start.playPc;
+    return st;
+  });
   showState();
 
   let lastStatus = mic.status;
   return {
     play,
+    sounds,   // resolves with audio/samples.js sampleState once the sounds are in (or failed)
     refresh: showState,
     micReady,
     // live meter while the start screen is visible (~15 Hz)

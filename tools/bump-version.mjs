@@ -103,7 +103,11 @@ icons.sort();
 const pages = PRIVACY.filter((f) => { try { readFileSync(join(root, f)); return true; } catch { return false; } }).map((f) => `./${f}`);
 let fonts = [];   // W17: the headings' font (offline)
 try { fonts = readdirSync(join(root, 'fonts')).filter((f) => f.endsWith('.woff2')).sort().map((f) => `./fonts/${f}`); } catch { /* no fonts/ */ }
-const files = ['./', './index.html', ...pages, './manifest.webmanifest', ...icons, ...fonts, ...vendor, ...styles.map((f) => `./${f}?v=${next}`), ...modules.map((f) => `./${f}?v=${next}`)];
+// the recorded sounds (src/audio/sfxList.js, audio/sfx/): versioned like the modules, so the worker keeps them cache-first
+const { SFX, SFX_DIR } = await import(pathToFileURL(join(root, 'src/audio/sfxList.js')));
+const sounds = Object.values(SFX).flatMap((s) => s.files).sort().map((f) => `./${SFX_DIR}${f}?v=${next}`);
+for (const f of sounds) if (!existsSync(join(root, f.slice(2).split('?')[0]))) throw new Error(`src/audio/sfxList.js names ${f}, which is not in the repository`);
+const files = ['./', './index.html', ...pages, './manifest.webmanifest', ...icons, ...fonts, ...vendor, ...sounds, ...styles.map((f) => `./${f}?v=${next}`), ...modules.map((f) => `./${f}?v=${next}`)];
 let sw = readFileSync(swFile, 'utf8');
 const swChecks = [];
 sw = sw.replace(/const VERSION = '[^']*';/, () => { swChecks.push('version'); return `const VERSION = '${next}';`; });

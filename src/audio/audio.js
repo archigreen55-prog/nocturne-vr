@@ -1,7 +1,10 @@
-// One shared AudioContext (microphone analysis, scream replay, synthesised sounds). Browsers only
+// One shared AudioContext (microphone analysis, scream replay, the game's sounds). Browsers only
 // let it run after a user gesture, so unlock() is called from clicks and from Enter VR.
-// All sounds are synthesised (no files). Positional sounds go through an HRTF panner; behind walls
-// or closed doors they are muffled (low-pass + quieter).
+// The guard's step, a thing on the floor, the grab and the coins are recordings (audio/sfx/, loaded at boot by
+// ./samples.js, plan 2026-12-10-real-sounds); the rest is still synthesised here, until its recording lands.
+// Positional sounds go through an HRTF panner; behind walls or closed doors they are muffled (low-pass + quieter).
+import { playSample } from './samples.js';
+
 let ctx = null;
 let master = null;
 let noiseBuf = null;
@@ -260,13 +263,9 @@ export function playKnock(pos) {
   });
 }
 
-// Something hits the floor. strength 0..1.5, heavy: bigger thump.
+// Something hits the floor (a recording). strength 0..1.5 scales it; heavy: a heavy thing.
 export function playThud(pos, occluded, strength, heavy) {
-  oneShot(pos, occluded, 0.6, 1, (dst, t) => {
-    const k = Math.min(1.5, strength);
-    tone(dst, t, 'sine', heavy ? 90 : 160, heavy ? 38 : 70, heavy ? 0.35 : 0.18, 0.35 * k);
-    noise(dst, t, heavy ? 0.18 : 0.08, 'lowpass', heavy ? 700 : 1800, 0.7, 0.25 * k);
-  });
+  oneShot(pos, occluded, 1, 1, (dst) => playSample(ctx, dst, heavy ? 'thudHeavy' : 'thud', { gain: Math.min(1.5, strength) }));
 }
 
 // Breaking glass: bright noise burst + ringing shards.
@@ -281,12 +280,10 @@ export function playGlass(pos, occluded) {
   });
 }
 
-// Patrol footstep (goes through its voice so it is positional and muffled behind walls).
+// Patrol footstep, a boot on wood (a recording; through its voice so it is positional and muffled behind walls).
 export function playStep(voice, loud = 1) {
   if (!ready() || !voice.ok) return;
-  const t = ctx.currentTime;
-  noise(voice.input, t, 0.09, 'lowpass', 500 + Math.random() * 200, 0.8, 0.5 * loud);
-  tone(voice.input, t, 'sine', 70, 45, 0.08, 0.25 * loud);
+  playSample(ctx, voice.input, 'step', { gain: loud });
 }
 
 // Patrol voice: "Hm?" when curious, "Hey!" when it spots you.
@@ -332,11 +329,9 @@ export function playStinger(gain = 1) {
   });
 }
 
-// Grab / drop-off feedback (non-positional, quiet).
-export function playTick() { oneShot(null, false, 0.1, 1, (dst, t) => tone(dst, t, 'square', 1500, 1200, 0.03, 0.03)); }
-export function playCash() {
-  oneShot(null, false, 0.6, 1, (dst, t) => { tone(dst, t, 'sine', 880, 880, 0.18, 0.12); tone(dst, t + 0.1, 'sine', 1320, 1320, 0.3, 0.12); });
-}
+// Grab / let go: a short rustle (non-positional, quiet). Loot delivered, a purchase: coins. Recordings.
+export function playTick() { oneShot(null, false, 0.4, 1, (dst) => playSample(ctx, dst, 'grab')); }
+export function playCash() { oneShot(null, false, 0.9, 1, (dst) => playSample(ctx, dst, 'cash')); }
 // iPhone replacement for the "hidden" vibration: a soft low blip (non-positional, quiet)
 export function playHiddenCue() { oneShot(null, false, 0.3, 1, (dst, t) => tone(dst, t, 'sine', 330, 260, 0.14, 0.07, 0.01)); }
 export function playHeartbeat() {
