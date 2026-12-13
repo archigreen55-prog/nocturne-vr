@@ -44,6 +44,7 @@ test('PC: loads clean, mode "комп\'ютер", play and VR buttons as before'
   const ctx = await newContext(browser);
   const { page, errors } = await open(ctx, base);
   assert.equal((await modeOf(page)).mode, 'pc');
+  await page.waitForSelector('#start[data-ready]');   // the sounds load first
   assert.equal(await page.textContent('#start'), 'Грати');
   assert.equal(await page.isEnabled('#start'), true);
   await page.waitForTimeout(300);
@@ -62,6 +63,7 @@ test('Android phone: mode "телефон", no VR button, "Грати", report c
   const m = await modeOf(page);
   assert.equal(m.mode, 'phone'); assert.equal(m.device, 'Android'); assert.equal(m.auto, true);
   assert.equal(await page.isVisible('#vrbutton'), false);
+  await page.waitForSelector('#start[data-ready]');   // the sounds load first
   assert.equal(await page.textContent('#start'), 'Грати');
   assert.equal(await page.isEnabled('#start'), true);
   assert.match(await page.textContent('#modeline'), /Режим: телефон \(Android/);

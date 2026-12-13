@@ -71,7 +71,9 @@ section[data-page="menu"] .mm-logo { text-align: center; padding-bottom: 40px; }
 .mm-prog-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 #overlay .mm-prog button { font-size: 13px; padding: 4px 10px; border-color: var(--lamp); color: var(--lamp); }
 .mm-foot { grid-column: 1 / -1; margin: 0; font-size: 12px; color: #7f8aa3; display: flex; gap: 14px; flex-wrap: wrap; }
-.mm-foot #version { margin: 0; }
+/* the version keeps to one line (a working branch's version grows by a label each time, and its second line made the
+   small phone's menu scroll): what does not fit ends in «…»; its title has it whole */
+.mm-foot #version { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) and (orientation: portrait) {
   section[data-page="menu"] { grid-template-columns: 1fr; }
   section[data-page="menu"] .mm-logo { padding-bottom: 34px; }
