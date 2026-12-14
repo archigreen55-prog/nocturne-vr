@@ -1,0 +1,99 @@
+id,file,video,line,character,language,text,key,voice
+bark_valera_calm_1_uk,bark_valera_calm_1_uk.mp3,guards,1,valera,uk,Обхід. Пункт перший: не позіхати.,guard.bark.valera.calm[0],valera
+bark_valera_calm_1_en,bark_valera_calm_1_en.mp3,guards,1,valera,en,Rounds. Point one: no yawning.,guard.bark.valera.calm[0],valera
+bark_valera_calm_2_uk,bark_valera_calm_2_uk.mp3,guards,2,valera,uk,Чай за розкладом. Навіть уночі.,guard.bark.valera.calm[1],valera
+bark_valera_calm_2_en,bark_valera_calm_2_en.mp3,guards,2,valera,en,Tea on schedule. Even at night.,guard.bark.valera.calm[1],valera
+bark_valera_calm_3_uk,bark_valera_calm_3_uk.mp3,guards,3,valera,uk,Тихо. Аж записати нема чого.,guard.bark.valera.calm[2],valera
+bark_valera_calm_3_en,bark_valera_calm_3_en.mp3,guards,3,valera,en,Quiet. Nothing to write down.,guard.bark.valera.calm[2],valera
+bark_valera_hears_1_uk,bark_valera_hears_1_uk.mp3,guards,4,valera,uk,Шурхіт? Такого пункту нема.,guard.bark.valera.hears[0],valera
+bark_valera_hears_1_en,bark_valera_hears_1_en.mp3,guards,4,valera,en,A rustle? No rule for that.,guard.bark.valera.hears[0],valera
+bark_valera_hears_2_uk,bark_valera_hears_2_uk.mp3,guards,5,valera,uk,"Хтось тупцяє. Жоро, це ти?",guard.bark.valera.hears[1],valera
+bark_valera_hears_2_en,bark_valera_hears_2_en.mp3,guards,5,valera,en,"Somebody's shuffling. Zhora, that you?",guard.bark.valera.hears[1],valera
+bark_valera_hears_3_uk,bark_valera_hears_3_uk.mp3,guards,6,valera,uk,Балачки вночі? Не за правилами.,guard.bark.valera.hears[2],valera
+bark_valera_hears_3_en,bark_valera_hears_3_en.mp3,guards,6,valera,en,Chatting at night? Against the rules.,guard.bark.valera.hears[2],valera
+bark_valera_searching_1_uk,bark_valera_searching_1_uk.mp3,guards,7,valera,uk,Мушу глянути. Пункт третій.,guard.bark.valera.searching[0],valera
+bark_valera_searching_1_en,bark_valera_searching_1_en.mp3,guards,7,valera,en,Must take a look. Point three.,guard.bark.valera.searching[0],valera
+bark_valera_searching_2_uk,bark_valera_searching_2_uk.mp3,guards,8,valera,uk,"Ану, ліхтарю, шукай.",guard.bark.valera.searching[1],valera
+bark_valera_searching_2_en,bark_valera_searching_2_en.mp3,guards,8,valera,en,Flashlight: fetch.,guard.bark.valera.searching[1],valera
+bark_valera_searching_3_uk,bark_valera_searching_3_uk.mp3,guards,9,valera,uk,Бракує речі. Чека ніхто не лишив.,guard.bark.valera.searching[2],valera
+bark_valera_searching_3_en,bark_valera_searching_3_en.mp3,guards,9,valera,en,Item missing. Nobody left a receipt.,guard.bark.valera.searching[2],valera
+bark_valera_alarm_1_uk,bark_valera_alarm_1_uk.mp3,guards,10,valera,uk,"Жоро, злодій! Це не навчання!",guard.bark.valera.alarm[0],valera
+bark_valera_alarm_1_en,bark_valera_alarm_1_en.mp3,guards,10,valera,en,"Zhora, burglar! Not a drill!",guard.bark.valera.alarm[0],valera
+bark_valera_alarm_2_uk,bark_valera_alarm_2_uk.mp3,guards,11,valera,uk,"Жоро, хтось репетує! Тривога!",guard.bark.valera.alarm[1],valera
+bark_valera_alarm_2_en,bark_valera_alarm_2_en.mp3,guards,11,valera,en,"Zhora, somebody's screaming! Alarm!",guard.bark.valera.alarm[1],valera
+bark_valera_alarm_3_uk,bark_valera_alarm_3_uk.mp3,guards,12,valera,uk,Стою на порозі. Ніхто не пройде!,guard.bark.valera.alarm[2],valera
+bark_valera_alarm_3_en,bark_valera_alarm_3_en.mp3,guards,12,valera,en,I'm on the door. Nobody leaves!,guard.bark.valera.alarm[2],valera
+bark_valera_chase_1_uk,bark_valera_chase_1_uk.mp3,guards,13,valera,uk,Ані руш! Чек маєте?,guard.bark.valera.chase[0],valera
+bark_valera_chase_1_en,bark_valera_chase_1_en.mp3,guards,13,valera,en,Freeze! Got a receipt?,guard.bark.valera.chase[0],valera
+bark_valera_chase_2_uk,bark_valera_chase_2_uk.mp3,guards,14,valera,uk,Крам — на полицю! Хутко!,guard.bark.valera.chase[1],valera
+bark_valera_chase_2_en,bark_valera_chase_2_en.mp3,guards,14,valera,en,Goods back on the shelf! Now!,guard.bark.valera.chase[1],valera
+bark_valera_chase_3_uk,bark_valera_chase_3_uk.mp3,guards,15,valera,uk,У крамниці не гасають!,guard.bark.valera.chase[2],valera
+bark_valera_chase_3_en,bark_valera_chase_3_en.mp3,guards,15,valera,en,No running in the aisles!,guard.bark.valera.chase[2],valera
+bark_valera_givesup_1_uk,bark_valera_givesup_1_uk.mp3,guards,16,valera,uk,Анічогісінько. Так і занотую.,guard.bark.valera.givesUp[0],valera
+bark_valera_givesup_1_en,bark_valera_givesup_1_en.mp3,guards,16,valera,en,Nothing whatsoever. Logging it.,guard.bark.valera.givesUp[0],valera
+bark_valera_givesup_2_uk,bark_valera_givesup_2_uk.mp3,guards,17,valera,uk,"Мабуть, Жора. Завжди Жора.",guard.bark.valera.givesUp[1],valera
+bark_valera_givesup_2_en,bark_valera_givesup_2_en.mp3,guards,17,valera,en,Probably Zhora. It's always Zhora.,guard.bark.valera.givesUp[1],valera
+bark_valera_givesup_3_uk,bark_valera_givesup_3_uk.mp3,guards,18,valera,uk,Пішли. І чека не лишили.,guard.bark.valera.givesUp[2],valera
+bark_valera_givesup_3_en,bark_valera_givesup_3_en.mp3,guards,18,valera,en,Gone. And no receipt either.,guard.bark.valera.givesUp[2],valera
+bark_valera_catches_1_uk,bark_valera_catches_1_uk.mp3,guards,19,valera,uk,Торбинка потрібна? Жартую.,guard.bark.valera.catches[0],valera
+bark_valera_catches_1_en,bark_valera_catches_1_en.mp3,guards,19,valera,en,Need a bag? Kidding.,guard.bark.valera.catches[0],valera
+bark_valera_catches_2_uk,bark_valera_catches_2_uk.mp3,guards,20,valera,uk,Пункт останній: спіймав.,guard.bark.valera.catches[1],valera
+bark_valera_catches_2_en,bark_valera_catches_2_en.mp3,guards,20,valera,en,Final point: caught.,guard.bark.valera.catches[1],valera
+bark_zhora_calm_1_uk,bark_zhora_calm_1_uk.mp3,guards,1,zhora,uk,Тихо. Нудно. Кави б.,guard.bark.zhora.calm[0],zhora
+bark_zhora_calm_1_en,bark_zhora_calm_1_en.mp3,guards,1,zhora,en,"Quiet. Boring. Coffee, please.",guard.bark.zhora.calm[0],zhora
+bark_zhora_calm_2_uk,bark_zhora_calm_2_uk.mp3,guards,2,zhora,uk,"Валеро, я по каву. Верх порожній.",guard.bark.zhora.calm[1],zhora
+bark_zhora_calm_2_en,bark_zhora_calm_2_en.mp3,guards,2,zhora,en,"Valera, coffee run. Upstairs is empty.",guard.bark.zhora.calm[1],zhora
+bark_zhora_calm_3_uk,bark_zhora_calm_3_uk.mp3,guards,3,zhora,uk,Горнятко порожнє. Життя теж.,guard.bark.zhora.calm[2],zhora
+bark_zhora_calm_3_en,bark_zhora_calm_3_en.mp3,guards,3,zhora,en,Empty mug. Empty life.,guard.bark.zhora.calm[2],zhora
+bark_zhora_hears_1_uk,bark_zhora_hears_1_uk.mp3,guards,4,zhora,uk,Щось шарудить. А я без кави.,guard.bark.zhora.hears[0],zhora
+bark_zhora_hears_1_en,bark_zhora_hears_1_en.mp3,guards,4,zhora,en,Something's rustling. And I'm out of coffee.,guard.bark.zhora.hears[0],zhora
+bark_zhora_hears_2_uk,bark_zhora_hears_2_uk.mp3,guards,5,zhora,uk,"Кроки? Валеро, ти ж унизу?",guard.bark.zhora.hears[1],zhora
+bark_zhora_hears_2_en,bark_zhora_hears_2_en.mp3,guards,5,zhora,en,"Footsteps? Valera, you're downstairs, right?",guard.bark.zhora.hears[1],zhora
+bark_zhora_hears_3_uk,bark_zhora_hears_3_uk.mp3,guards,6,zhora,uk,"Хто тут? Валеро, скажи, що ти.",guard.bark.zhora.hears[2],zhora
+bark_zhora_hears_3_en,bark_zhora_hears_3_en.mp3,guards,6,zhora,en,"Who's there? Valera, say it's you.",guard.bark.zhora.hears[2],zhora
+bark_zhora_searching_1_uk,bark_zhora_searching_1_uk.mp3,guards,7,zhora,uk,Іду глянути. Навіщо я йду?,guard.bark.zhora.searching[0],zhora
+bark_zhora_searching_1_en,bark_zhora_searching_1_en.mp3,guards,7,zhora,en,Going to look. Why am I going?,guard.bark.zhora.searching[0],zhora
+bark_zhora_searching_2_uk,bark_zhora_searching_2_uk.mp3,guards,8,zhora,uk,"Лампо, світи. Мені лячно.",guard.bark.zhora.searching[1],zhora
+bark_zhora_searching_2_en,bark_zhora_searching_2_en.mp3,guards,8,zhora,en,"Lamp, shine. I'm scared.",guard.bark.zhora.searching[1],zhora
+bark_zhora_searching_3_uk,bark_zhora_searching_3_uk.mp3,guards,9,zhora,uk,"Щось зникло. Сподіваюсь, не кавоварка.",guard.bark.zhora.searching[2],zhora
+bark_zhora_searching_3_en,bark_zhora_searching_3_en.mp3,guards,9,zhora,en,Something's gone. Hopefully not the coffee machine.,guard.bark.zhora.searching[2],zhora
+bark_zhora_alarm_1_uk,bark_zhora_alarm_1_uk.mp3,guards,10,zhora,uk,"Валеро, злодій! Справжнісінький!",guard.bark.zhora.alarm[0],zhora
+bark_zhora_alarm_1_en,bark_zhora_alarm_1_en.mp3,guards,10,zhora,en,"Valera, a burglar! An actual one!",guard.bark.zhora.alarm[0],zhora
+bark_zhora_alarm_2_uk,bark_zhora_alarm_2_uk.mp3,guards,11,zhora,uk,"Валеро, це верещав не я!",guard.bark.zhora.alarm[1],zhora
+bark_zhora_alarm_2_en,bark_zhora_alarm_2_en.mp3,guards,11,zhora,en,"Valera, that shriek wasn't me!",guard.bark.zhora.alarm[1],zhora
+bark_zhora_alarm_3_uk,bark_zhora_alarm_3_uk.mp3,guards,12,zhora,uk,Чимдуж до дверей! Каву не чіпати!,guard.bark.zhora.alarm[2],zhora
+bark_zhora_alarm_3_en,bark_zhora_alarm_3_en.mp3,guards,12,zhora,en,Running for the door! Hands off my coffee!,guard.bark.zhora.alarm[2],zhora
+bark_zhora_chase_1_uk,bark_zhora_chase_1_uk.mp3,guards,13,zhora,uk,Стій! Бо я сам утечу!,guard.bark.zhora.chase[0],zhora
+bark_zhora_chase_1_en,bark_zhora_chase_1_en.mp3,guards,13,zhora,en,Stop! Or I'll run away myself!,guard.bark.zhora.chase[0],zhora
+bark_zhora_chase_2_uk,bark_zhora_chase_2_uk.mp3,guards,14,zhora,uk,Облиш! З мене ж вирахують!,guard.bark.zhora.chase[1],zhora
+bark_zhora_chase_2_en,bark_zhora_chase_2_en.mp3,guards,14,zhora,en,Drop it! They'll dock my pay!,guard.bark.zhora.chase[1],zhora
+bark_zhora_chase_3_uk,bark_zhora_chase_3_uk.mp3,guards,15,zhora,uk,Зажди! Я ж лише студент!,guard.bark.zhora.chase[2],zhora
+bark_zhora_chase_3_en,bark_zhora_chase_3_en.mp3,guards,15,zhora,en,Wait up! I'm only a student!,guard.bark.zhora.chase[2],zhora
+bark_zhora_givesup_1_uk,bark_zhora_givesup_1_uk.mp3,guards,16,zhora,uk,"Примарилось. Мабуть, замало кави.",guard.bark.zhora.givesUp[0],zhora
+bark_zhora_givesup_1_en,bark_zhora_givesup_1_en.mp3,guards,16,zhora,en,Imagined it. Not enough coffee.,guard.bark.zhora.givesUp[0],zhora
+bark_zhora_givesup_2_uk,bark_zhora_givesup_2_uk.mp3,guards,17,zhora,uk,Порожньо. Валері — ані слова.,guard.bark.zhora.givesUp[1],zhora
+bark_zhora_givesup_2_en,bark_zhora_givesup_2_en.mp3,guards,17,zhora,en,Empty. Not a word to Valera.,guard.bark.zhora.givesUp[1],zhora
+bark_zhora_givesup_3_uk,bark_zhora_givesup_3_uk.mp3,guards,18,zhora,uk,Утекли. Фух. Тобто — шкода.,guard.bark.zhora.givesUp[2],zhora
+bark_zhora_givesup_3_en,bark_zhora_givesup_3_en.mp3,guards,18,zhora,en,Gone. Phew. I mean: shame.,guard.bark.zhora.givesUp[2],zhora
+bark_zhora_catches_1_uk,bark_zhora_catches_1_uk.mp3,guards,19,zhora,uk,Спіймав! Овва. Сам не вірю.,guard.bark.zhora.catches[0],zhora
+bark_zhora_catches_1_en,bark_zhora_catches_1_en.mp3,guards,19,zhora,en,Caught one! Wow. Can't believe it.,guard.bark.zhora.catches[0],zhora
+bark_zhora_catches_2_uk,bark_zhora_catches_2_uk.mp3,guards,20,zhora,uk,"Є! Валеро, що далі робити?",guard.bark.zhora.catches[1],zhora
+bark_zhora_catches_2_en,bark_zhora_catches_2_en.mp3,guards,20,zhora,en,"Gotcha! Valera, what do I do now?",guard.bark.zhora.catches[1],zhora
+sound_petrovych_hm,sound_petrovych_hm.mp3,guards,hm,petrovych,uk,Гм?,sound: «?» too small for a line,petrovych
+sound_petrovych_yawn,sound_petrovych_yawn.mp3,guards,yawn,petrovych,uk,[yawns] А-а-ах… ох-хо-хо…,sound: idle,petrovych
+sound_petrovych_ai,sound_petrovych_ai.mp3,guards,ai,petrovych,uk,Ай!,sound: trap / thrown can,petrovych
+sound_petrovych_mutter,sound_petrovych_mutter.mp3,guards,mutter,petrovych,uk,[mutters] Та що ж це… знову… ох.,sound: muttering on his round,petrovych
+sound_valera_hm,sound_valera_hm.mp3,guards,hm,valera,uk,Гм.,sound: «?» too small for a line,valera
+sound_valera_ahem,sound_valera_ahem.mp3,guards,ahem,valera,uk,Кхм-кхм.,sound: before the radio,valera
+sound_valera_yawn,sound_valera_yawn.mp3,guards,yawn,valera,uk,"[stifled yawn, mouth closed] Мм-мм…","sound: idle, late in the round",valera
+sound_valera_mutter,sound_valera_mutter.mp3,guards,mutter,valera,uk,[mutters] Так… так… так…,sound: counting things on his round,valera
+sound_valera_tsk,sound_valera_tsk.mp3,guards,tsk,valera,uk,"[clicks tongue disapprovingly, three times] Тц… тц… тц.",sound: open door / empty place,valera
+sound_valera_oi,sound_valera_oi.mp3,guards,oi,valera,uk,Ой!,sound: trap / thrown can,valera
+sound_valera_phew,sound_valera_phew.mp3,guards,phew,valera,uk,[exhales] Фух.,sound: after a chase,valera
+sound_zhora_ga,sound_zhora_ga.mp3,guards,ga,zhora,uk,Га?,sound: «?» too small for a line,zhora
+sound_zhora_yawn,sound_zhora_yawn.mp3,guards,yawn,zhora,uk,[yawns loudly] А-а-а-а-ах!,sound: idle,zhora
+sound_zhora_sip,sound_zhora_sip.mp3,guards,sip,zhora,uk,[sips coffee] А-а-а.,sound: at the coffee,zhora
+sound_zhora_hum,sound_zhora_hum.mp3,guards,hum,zhora,uk,"[hums a tune, slightly off-key] Мм-мм-м, мм-м-мм…",sound: walking his round,zhora
+sound_zhora_brr,sound_zhora_brr.mp3,guards,brr,zhora,uk,Бр-р-р.,sound: entering a dark room,zhora
+sound_zhora_oioi,sound_zhora_oioi.mp3,guards,oioi,zhora,uk,Ой-йой!,sound: trap / thrown can,zhora
+sound_zhora_phew,sound_zhora_phew.mp3,guards,phew,zhora,uk,Фух!,sound: after giving up,zhora
