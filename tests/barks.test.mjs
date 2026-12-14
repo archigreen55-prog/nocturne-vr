@@ -283,9 +283,11 @@ test('with friends: the host\'s `say` carries the line\'s key: the guest plays i
     const seen = new Set(); for (let i = 0; i < 40; i++) { g.sim(0.1); if (G.crewLine) seen.add(G.crewLine.line); }
     out.kettle.later = [...seen]; out.kettle.voiced = S.sampleState.voiced - v1;
     for (let i = 0; i < 40; i++) g.sim(0.25);
-    const v2 = S.sampleState.voiced;
-    P.env.event('kettle'); for (let i = 0; i < 4; i++) g.sim(0.1);
-    out.kettleAgain = S.sampleState.voiced - v2;
+    // (the guard's own small sounds — a yawn, a «Гм?» — may play meanwhile: only Zoya's file counts)
+    let again = 0; const watch = () => { if (/zoya-start/.test(S.sampleState.lastVoice) && S.sampleState.voiced !== seenN) again++; seenN = S.sampleState.voiced; };
+    let seenN = S.sampleState.voiced;
+    P.env.event('kettle'); for (let i = 0; i < 4; i++) { g.sim(0.1); watch(); }
+    out.kettleAgain = again;
     return out;
   });
   assert.equal(r.guest.line, 'Petrovych: Mice don’t scream!');
@@ -318,11 +320,11 @@ test('with friends: the host\'s `say` carries the line\'s key: the guest plays i
     still(V); g.alert.reset(); v0 = S.sampleState.voiced;
     V.state = 'task'; G.voices.bark(V.env, 'hears', 'quiet');   // a line now; then the next noise finds him still talking
     const shown = g.guardLine;
-    for (let i = 0; i < 16; i++) g.sim(0.25);   // past the line and the 2.5 s gap; the hears pause (6 s) is not over
+    for (let i = 0; i < 22; i++) g.sim(0.25);   // past the line and the 2.5 s gap (5.5 s); the hears pause (6 s) is not over
     still(V); g.noise.emit(V.x + 2, V.z, 12, 'drop'); g.sim(0.05);
     out.hm = { file: S.sampleState.lastVoice, line: g.guardLine === shown };
     // his yawn and «Ой!» (a can on the head): recordings
-    for (let i = 0; i < 40; i++) g.sim(0.25);
+    still(V); g.alert.reset(); for (let i = 0; i < 40; i++) g.sim(0.25);   // quiet (no line playing: a small sound never covers one)
     V.env.sound('yawn'); out.yawn = S.sampleState.lastVoice;
     V.env.small('ouch'); out.ouch = S.sampleState.lastVoice;
     // Zhora

@@ -255,7 +255,7 @@ export class Patrol {
   react(x, z, f) {
     this.interrupt();
     if (this.state === 'investigate' || this.state === 'look') { this.investigate(x, z, f); return; }
-    if (this.state !== 'react') { this.timer = 0; this.speak('hears'); }
+    if (this.state !== 'react') { this.timer = 0; this.speak('hears', undefined, 'curious'); }
     this.state = 'react';
     this.reactAt = [x, z, f];
   }
@@ -264,7 +264,7 @@ export class Patrol {
   // «?» over it; then back to its plan (not dropped: it does not stand up from the armchair for it).
   glance(x, z) {
     if (this.manual) return;
-    if (this.state !== 'glance') { this.taskTimer = this.timer; this.timer = 0; this.speak('hears'); }   // its plan's own clock goes on afterwards
+    if (this.state !== 'glance') { this.taskTimer = this.timer; this.timer = 0; this.speak('hears', undefined, 'curious'); }   // its plan's own clock goes on afterwards
     this.state = 'glance';
     this.glanceAt = [x, z];
   }
