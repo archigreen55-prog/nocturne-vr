@@ -5,6 +5,7 @@
 // lines), «Без тривоги» without traps; both maps; the phone, the PC and the VR emulator.
 import assert from 'node:assert/strict';
 import { newContext } from './harness.mjs';
+import uk from '../src/i18n/uk.js';
 import { browser, open, test, base, preview, playPhone, standFacing, keepFor, tp, touchT, touchEndAt } from './runner.mjs';
 
 // a short tap on the phone's action button («Покласти»)
@@ -326,8 +327,16 @@ test('the mansion: Valera on soap «Пункт сім: не ковзати.», Z
     return out;
   }, HELPERS);
   assert.equal(r.id, 'mansion');
-  assert.deepEqual(r.valera, { stun: true, said: ['Пункт сім: не ковзати.'], zhoraComes: true });
-  assert.deepEqual(r.zhora, { stun: true, said: ['Кульки?! Я на них… ой.'] });
+  // PR 2: Valera and Zhora have their own voices now, so the guard who hears the other's trap may say one line of
+  // his own on the way; the trap's line comes first
+  const lines = (who) => Object.values(uk.voice[who]).flat();
+  const one = (got, first, other) => {
+    assert.equal(got.said[0], first);
+    assert.ok(got.said.length <= 2 && got.said.slice(1).every((l) => lines(other).includes(l)), got.said.join(' | '));
+    assert.equal(got.stun, true);
+  };
+  one(r.valera, 'Пункт сім: не ковзати.', 'zhora'); assert.equal(r.valera.zhoraComes, true);
+  one(r.zhora, 'Кульки?! Я на них… ой.', 'valera');
   assert.deepEqual(r.again, { stun: false, said: ['Не цього разу. Пункт вісім.'] });
   assert.deepEqual(errors, []);
   await ctx.close();
