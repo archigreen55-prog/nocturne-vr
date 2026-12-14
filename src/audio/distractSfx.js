@@ -80,17 +80,6 @@ export function playHouseRing(pos, occluded) {
     }
   });
 }
-// «Ай!» (a can on the head) / grumbling, on the guard's voice
-export function playOuch(voice) {
-  const c = ready();
-  if (!c || !voice || !voice.ok) return;
-  const t = c.currentTime, bp = c.createBiquadFilter();
-  bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 1.4;
-  bp.connect(voice.input);
-  tone(c, bp, t, 'sawtooth', 320, 520, 0.12, 0.4, 0.01);
-  tone(c, bp, t + 0.12, 'sawtooth', 520, 240, 0.25, 0.35);
-}
-
 // The radio: a loop of a cheesy jingle and a presenter's chatter while it plays (positional).
 export class RadioVoice {
   constructor() { this.v = null; this.t = 0; this.i = 0; }

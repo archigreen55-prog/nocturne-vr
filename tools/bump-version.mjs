@@ -107,8 +107,8 @@ try { fonts = readdirSync(join(root, 'fonts')).filter((f) => f.endsWith('.woff2'
 const { SFX, SFX_DIR } = await import(pathToFileURL(join(root, 'src/audio/sfxList.js')));
 const sounds = Object.values(SFX).flatMap((s) => s.files).sort().map((f) => `./${SFX_DIR}${f}?v=${next}`);
 // the voiced lines (src/audio/voiceList.js, PR 2): every language's pack, the same way
-const { VOICE_DIR, VOICE_LANGS, voiceFiles } = await import(pathToFileURL(join(root, 'src/audio/voiceList.js')));
-sounds.push(...VOICE_LANGS.flatMap((l) => voiceFiles(l)).sort().map((f) => `./${VOICE_DIR}${f}?v=${next}`));
+const { VOICE_DIR, allVoiceFiles } = await import(pathToFileURL(join(root, 'src/audio/voiceList.js')));
+sounds.push(...allVoiceFiles().sort().map((f) => `./${VOICE_DIR}${f}?v=${next}`));
 for (const f of sounds) if (!existsSync(join(root, f.slice(2).split('?')[0]))) throw new Error(`src/audio/sfxList.js or voiceList.js names ${f}, which is not in the repository`);
 const files = ['./', './index.html', ...pages, './manifest.webmanifest', ...icons, ...fonts, ...vendor, ...sounds, ...styles.map((f) => `./${f}?v=${next}`), ...modules.map((f) => `./${f}?v=${next}`)];
 let sw = readFileSync(swFile, 'utf8');

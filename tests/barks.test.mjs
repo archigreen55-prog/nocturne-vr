@@ -8,20 +8,20 @@ import { join } from 'node:path';
 import { newContext, ROOT } from './harness.mjs';
 import { installBusMeter } from './busMeter.mjs';
 import { VERSION, browser, open, test, base } from './runner.mjs';
-import { VOICES, VOICE_DIR, VOICE_LANGS, voiceFiles } from '../src/audio/voiceList.js';
+import { VOICES, VOICE_DIR, VOICE_LANGS, allVoiceFiles } from '../src/audio/voiceList.js';
 import { Barks, causeOf } from '../src/audio/barks.js';
 import { barks as CFGB } from '../src/config/voice.js';
 import uk from '../src/i18n/uk.js';
 import en from '../src/i18n/en.js';
 
 test('voiced lines: every file of both languages is there, decodable size, a licence row; its text in both languages; in the worker\'s list and the zip; make-voice --check; all the game\'s sound <= 2.5 MB', async () => {
-  for (const lang of VOICE_LANGS) for (const f of voiceFiles(lang)) {
+  for (const f of allVoiceFiles()) {
     const p = join(ROOT, VOICE_DIR, f);
     assert.ok(existsSync(p), p);
     assert.ok(statSync(p).size > 2000, `${f}: ${statSync(p).size} bytes`);
   }
   const files = readdirSync(join(ROOT, VOICE_DIR), { recursive: true }).filter((f) => f.endsWith('.mp3')).map((f) => f.split('\\').join('/')).sort();
-  assert.deepEqual(files, VOICE_LANGS.flatMap((l) => voiceFiles(l)).sort(), 'no file the list does not name');
+  assert.deepEqual(files, allVoiceFiles().sort(), 'no file the list does not name');
   const lic = readFileSync(join(ROOT, VOICE_DIR, 'LICENSES.md'), 'utf8');
   for (const f of files) assert.match(lic, new RegExp(`\\| ${f.replace(/[.]/g, '\\.')} \\|`), `${f}: a licence row`);
   assert.match(lic, /ElevenLabs/);
@@ -35,8 +35,15 @@ test('voiced lines: every file of both languages is there, decodable size, a lic
   execFileSync('node', [join(ROOT, 'tools/make-voice.mjs'), '--check']);
   const sw = readFileSync(join(ROOT, 'sw.js'), 'utf8');
   for (const f of files) assert.ok(sw.includes(`"./${VOICE_DIR}${f}?v=${VERSION}"`), `sw.js lists ${f}`);
-  const total = readdirSync(join(ROOT, 'audio'), { recursive: true }).filter((f) => f.endsWith('.mp3')).reduce((s, f) => s + statSync(join(ROOT, 'audio', f)).size, 0);
-  assert.ok(total <= 2.5 * 1024 * 1024, `all the game's sound ${(total / 1024).toFixed(0)} KB <= 2.5 MB`);
+  // the budget (owner, 14.12): what one player loads — the sounds, one language's lines, the small sounds — <= 2.5 MB;
+  // everything in the itch.io zip (both languages) <= 3.5 MB
+  const size = (d) => readdirSync(join(ROOT, d), { recursive: true }).filter((f) => f.endsWith('.mp3')).reduce((s, f) => s + statSync(join(ROOT, d, f)).size, 0);
+  const total = size('audio'), MB = 1024 * 1024;
+  for (const lang of VOICE_LANGS) {
+    const one = total - VOICE_LANGS.filter((l) => l !== lang).reduce((s, l) => s + size(`${VOICE_DIR}${l}`), 0);
+    assert.ok(one <= 2.5 * MB, `${lang}: ${(one / 1024).toFixed(0)} KB <= 2.5 MB`);
+  }
+  assert.ok(total <= 3.5 * MB, `all the game's sound ${(total / 1024).toFixed(0)} KB <= 3.5 MB`);
 });
 
 test('the rules (src/audio/barks.js): the cause picks the line («Миші так не тупають.» for steps, «Миші не кричать!» for a shout, «Тут стояло…» only for a missing item); 2.5 s between lines; a state\'s own pause; never the same line twice in a row nor within 45 s; jokes <= 2 a round; a more important line cuts, a lesser one waits 1.5 s or is dropped; all lines of a state come round', () => {
@@ -101,7 +108,12 @@ test('the rules (src/audio/barks.js): the cause picks the line («Миші та�
   for (let k = 0; k < 9; k++) { t += 46; const x = B.request('petrovych', 'chase', 'seen', t, dur); assert.notEqual(x.i, last); seen.add(x.i); last = x.i; }
   assert.equal(seen.size, 3, 'all three chase lines');
   // no pack: nothing (the game plays the old grunt for such a guard)
-  assert.equal(B.request('valera', 'hears', 'step', t + 100, dur), null);
+  assert.equal(B.request('gena', 'hears', 'step', t + 100, dur), null);
+  // Valera and Zhora (14.12): the same table — steps get their own line, a shout its own, a missing item its own
+  B.reset(800);
+  assert.deepEqual(B.request('valera', 'hears', 'step', 800, dur), { i: 1, cut: false }, 'Valera, steps: «Хтось тупцяє. Жоро, це ти?»');
+  assert.deepEqual(B.request('zhora', 'alarm', 'shout', 810, dur), { i: 1, cut: false }, 'Zhora, a shout: «Валеро, це верещав не я!»');
+  assert.deepEqual(B.request('zhora', 'searching', 'missing', 830, dur), { i: 2, cut: false }, 'Zhora, an item gone: «…не кавоварка.»');
 });
 
 // a round on the dacha with the guard working; the voices' state and the subtitles
@@ -174,6 +186,44 @@ test('in the game: steps near Petrovych → «Петрович: Миші так 
   await ctx.close();
 });
 
+// The owner's phone (14.12): Petrovych's subtitle showed but his voice was not heard. A line went the steps' way — behind
+// a wall -12 dB and nothing over 650 Hz, far off the inverse fall-off — 25–30 dB under the line right by you: silent on a
+// phone speaker. Now a line has its own gentler path (CFG.barks.speech). This fails if a guard's subtitle shows while its
+// file is loaded and nothing (or next to nothing) comes out of the speakers.
+test('a subtitle means a sound: a guard\'s line with its file loaded plays on the bus, near and far, in the open and behind a wall — never more than 16 dB under the same line said right by you, never louder than it; no line is silent', async () => {
+  const { ctx, page, errors } = await voicedRound(base);
+  const r = await page.evaluate(async () => {
+    const g = window.__game, P = g.patrol, A = await import('./src/audio/audio.js'), S = await import('./src/audio/samples.js'), { G } = await import('./src/systems/state.js');
+    A.unlockAudio(); await new Promise((x) => setTimeout(x, 300));
+    P.interrupt(); P.state = 'task'; P.queue.length = 0; P.queue.push({ type: 'wait', t: 999, label: 'test' }); P.update = () => null;
+    const out = { cases: {} }, silent0 = S.sampleState.voiceSilent;
+    for (const [name, d, wall] of [['near', 1, false], ['6 m', 6, false], ['10 m', 10, false], ['near, a wall', 1, true], ['6 m, a wall', 6, true], ['12 m, a wall', 12, true]]) {
+      g.newRound(); g.playing = true; g.sim(0.05); g.alert.reset();
+      g.player.teleport(P.x + d, P.z, Math.PI / 2); g.sim(0.05);
+      P.voice.setOccluded(wall); await new Promise((x) => setTimeout(x, 250));
+      const v0 = S.sampleState.voiced; let said;
+      const m = await window.__busMeter.measure(() => { said = G.voices.bark(P.env, 'searching', '', { line: 0 }); }, 2600);
+      out.cases[name] = { said, played: S.sampleState.voiced - v0, line: g.guardLine, db: +m.peak.toFixed(1), file: S.sampleState.lastVoice };
+    }
+    out.silent = S.sampleState.voiceSilent - silent0;
+    return out;
+  });
+  const near = r.cases.near.db;
+  console.log(`    ${Object.entries(r.cases).map(([k, c]) => `${k} ${c.db} dB`).join(' · ')}`);
+  for (const [k, c] of Object.entries(r.cases)) {
+    assert.equal(c.said, 'said', `${k}: the line is said (${JSON.stringify(c)})`);
+    assert.match(c.line, /^Петрович: /, `${k}: its subtitle`);
+    assert.equal(c.played, 1, `${k}: its file played (${c.file})`);
+    assert.ok(c.db >= near - 16, `${k}: ${c.db} dB is more than 16 dB under the line right by you (${near} dB): not heard on a phone`);
+    // (right by you the head's shape (HRTF) takes 1–3 dB off a voice from below the ears; the fall-off itself never adds)
+    assert.ok(c.db <= near + 3.5, `${k}: ${c.db} dB louder than right by you (${near} dB): the microphone test covers only that`);
+  }
+  assert.ok(near >= -30, `right by you: ${near} dB`);
+  assert.equal(r.silent, 0, 'no subtitle without its sound');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('«Мова голосу»: as the game (UK game → UK voice, EN game → EN voice); English game + Ukrainian voice = Ukrainian file, English subtitle; saved; the start button waits for the new pack', async () => {
   // an English game, the voice as the game
   let { ctx, page, errors } = await voicedRound(base + '?lang=en');
@@ -217,7 +267,7 @@ test('«Мова голосу»: as the game (UK game → UK voice, EN game → 
   await ctx.close();
 });
 
-test('with friends: the host\'s `say` carries the line\'s key: the guest plays it from the guard in its own voice language and shows it in its own game language; Zoya\'s hints (the kettle, a voice the guard heard) are once a round, «in the earpiece»; the mansion\'s Valera (no pack yet) keeps «Гм?»', async () => {
+test('with friends: the host\'s `say` carries the line\'s key: the guest plays it from the guard in its own voice language and shows it in its own game language; Zoya\'s hints (the kettle, a voice the guard heard) are once a round, «in the earpiece»; the mansion: Valera and Zhora each in his own voice, his «Гм?», yawn and «Ой!» recorded, no other house\'s voices loaded', async () => {
   const { ctx, page, errors } = await voicedRound(base + '?lang=en');
   const r = await page.evaluate(async () => {
     const g = window.__game, P = g.patrol, S = await import('./src/audio/samples.js'), { G } = await import('./src/systems/state.js'), out = {};
@@ -248,20 +298,51 @@ test('with friends: the host\'s `say` carries the line\'s key: the guest plays i
   assert.equal(r.kettleAgain, 0, 'once a round');
   assert.deepEqual(errors, []);
   await ctx.close();
-  // the mansion: Valera has no voice pack yet — no voiced line, his old «Гм?» stays
+  // the mansion (14.12): Valera and Zhora speak in their own voices; their small sounds are recordings; this page loads
+  // only the mansion's voices (no Petrovych)
   const c2 = await newContext(browser);
   await c2.addInitScript(() => { try { localStorage.setItem('nocturne.preview.openAll', 'true'); } catch { /* opaque origin */ } });
   const m = await open(c2, base + 'preview/test/?map=mansion');
   await m.page.waitForSelector('#start[data-ready]', { state: 'attached' });
   const v = await m.page.evaluate(async () => {
-    const g = window.__game, P = g.patrol, S = await import('./src/audio/samples.js');
+    const g = window.__game, S = await import('./src/audio/samples.js'), { G } = await import('./src/systems/state.js');
+    const [V, Z] = G.guards, out = { ids: [V.env.guard.id, Z.env.guard.id] };
     g.newRound(); g.playing = true; g.sim(0.3);
-    const v0 = S.sampleState.voiced;
-    P.interrupt(); P.state = 'task'; P.queue.length = 0; g.alert.reset(); g.player.teleport(P.x + 6, P.z, 0);
-    g.noise.emit(P.x + 3, P.z, 12, 'step'); g.sim(1);
-    return { voiced: P.env.voiced(), played: S.sampleState.voiced - v0, id: P.env.guard && P.env.guard.id };
+    const still = (P) => { P.interrupt(); P.state = 'task'; P.queue.length = 0; P.queue.push({ type: 'wait', t: 999, label: 'test' }); };
+    still(V); still(Z); g.alert.reset(); g.player.teleport(V.x + 6, V.z, 0);
+    let v0 = S.sampleState.voiced;
+    g.noise.emit(V.x + 3, V.z, 12, 'step'); g.sim(0.05);
+    out.valera = { line: g.guardLine, file: S.sampleState.lastVoice, played: S.sampleState.voiced - v0 };
+    // a second noise at once: no line may come yet — his «Гм.» instead (a small sound, no subtitle)
+    for (let i = 0; i < 32; i++) g.sim(0.25);   // past the hears pause (6 s)
+    still(V); g.alert.reset(); v0 = S.sampleState.voiced;
+    V.state = 'task'; G.voices.bark(V.env, 'hears', 'quiet');   // a line now; then the next noise finds him still talking
+    const shown = g.guardLine;
+    for (let i = 0; i < 16; i++) g.sim(0.25);   // past the line and the 2.5 s gap; the hears pause (6 s) is not over
+    still(V); g.noise.emit(V.x + 2, V.z, 12, 'drop'); g.sim(0.05);
+    out.hm = { file: S.sampleState.lastVoice, line: g.guardLine === shown };
+    // his yawn and «Ой!» (a can on the head): recordings
+    for (let i = 0; i < 40; i++) g.sim(0.25);
+    V.env.sound('yawn'); out.yawn = S.sampleState.lastVoice;
+    V.env.small('ouch'); out.ouch = S.sampleState.lastVoice;
+    // Zhora
+    for (let i = 0; i < 40; i++) g.sim(0.25);
+    still(Z); g.alert.reset(); g.player.teleport(Z.x + 5, Z.z, 0, Z.y || 0); g.sim(0.05);
+    v0 = S.sampleState.voiced; G.voices.bark(Z.env, 'chase', 'seen');
+    out.zhora = { line: g.guardLine, file: S.sampleState.lastVoice, played: S.sampleState.voiced - v0 };
+    out.petrovychLoaded = !!S.voiceBuffer('uk/petrovych-hears-2.mp3');
+    out.silent = S.sampleState.voiceSilent;
+    return out;
   });
-  assert.deepEqual(v, { voiced: false, played: 0, id: 'valera' });
+  assert.deepEqual(v.ids, ['valera', 'zhora']);
+  assert.deepEqual(v.valera, { line: 'Валера: Хтось тупцяє. Жоро, це ти?', file: 'uk/valera-hears-2.mp3', played: 1 }, JSON.stringify(v));
+  assert.equal(v.hm.file, 'common/valera-hm.mp3', JSON.stringify(v.hm));
+  assert.equal(v.yawn, 'common/valera-yawn.mp3');
+  assert.equal(v.ouch, 'common/valera-ouch.mp3');
+  assert.match(v.zhora.line, /^Жора: (Стій! Бо я сам утечу!|Облиш! З мене ж вирахують!|Зажди! Я ж лише студент!)$/, JSON.stringify(v.zhora));
+  assert.match(v.zhora.file, /^uk\/zhora-chase-[123]\.mp3$/);
+  assert.equal(v.petrovychLoaded, false, 'the mansion\'s page loads only the mansion\'s voices');
+  assert.equal(v.silent, 0);
   assert.deepEqual(m.errors, []);
   await c2.close();
 });
@@ -276,10 +357,16 @@ test('the level: every voiced line on the bus <= the old synthesised «Гей!»
     const r = await page.evaluate(async () => {
       const A = await import('./src/audio/audio.js'), L = await import('./src/audio/voiceList.js'), VL = await import('./src/audio/voiceLang.js'), C = await import('./src/config/index.js'), S = await import('./src/audio/samples.js');
       A.unlockAudio(); await new Promise((x) => setTimeout(x, 300));
+      S.setVoiceSpeakers(null); await S.loadSamples();   // every guard's pack (this page loads only its house's)
       const v = new A.Voice3D(1, false), out = { lines: {} };
       out.grunt = (await window.__busMeter.measure(() => A.playGrunt(v, 'alarm'), 800)).peak;
       for (const [who, p] of Object.entries(L.VOICES)) for (const [st, l] of Object.entries(p.lines)) for (let i = 0; i < l.length; i++) {
-        out.lines[`${who}.${st}.${i}`] = (await window.__busMeter.measure(() => A.playVoiceLine(p.radio ? null : v, L.voiceFile(VL.voiceLang(), who, st, i), p.gain, p.radio ? C.CFG.barks.radio : null), 4000)).peak;
+        const f = L.voiceFile(VL.voiceLang(), who, st, i), b = S.voiceBuffer(f);
+        out.lines[`${who}.${st}.${i}`] = (await window.__busMeter.measure(() => A.playVoiceLine(p.radio ? null : v, f, p.gain, p.radio ? C.CFG.barks.radio : null), b ? b.duration * 1000 + 250 : 400)).peak;
+      }
+      for (const [who, x] of Object.entries(L.SMALL)) for (const role of Object.keys(x.roles)) {
+        const f = L.smallFile(who, role), b = S.voiceBuffer(f);
+        out.lines[`${who}:${role}`] = (await window.__busMeter.measure(() => A.playVoiceLine(v, f, x.gain), b ? b.duration * 1000 + 250 : 400)).peak;
       }
       const v0 = S.sampleState.voiced; A.playSampleSounds(); await new Promise((x) => setTimeout(x, 1500));
       out.sample = { played: S.sampleState.voiced - v0, file: S.sampleState.lastVoice };

@@ -334,6 +334,7 @@ export class Patrol {
     if (cause === undefined) cause = this.causeT <= CFG.barks.causeLife ? this.cause : '';
     const b = this.env.bark ? this.env.bark(state, cause) : false;
     if (!b && grunt) playGrunt(this.voice, grunt);
+    else if (b === 'voiced' && grunt === 'curious' && this.env.small) this.env.small('hm');   // no line now: his «Гм?» (14.12)
     return b;
   }
   // the noise it heard best (systems/world.js): the cause of its next line

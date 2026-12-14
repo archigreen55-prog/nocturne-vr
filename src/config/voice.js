@@ -15,6 +15,13 @@ export const barks = {
   stateGap: { calm: 90, hears: 6, searching: 12, alarm: 8, chase: 7, givesUp: 10, catches: 0 },
   // who interrupts whom: a higher number cuts a lower one; a lower or equal one waits (`wait`)
   priority: { catches: 7, alarm: 6, chase: 5, hears: 4, hint: 3.5, searching: 3, givesUp: 2, calm: 1 },
+  // s before the same small sound of the same guard again (voiceList.js SMALL; systems/voices.js small)
+  smallGap: { hm: 6, yawn: 30, mutter: 10, ouch: 0, phew: 20, ahem: 10, tsk: 20 },
+  // a guard's line from his place (audio/audio.js Voice3D.speech): a voice must be heard wherever its subtitle shows,
+  // a phone speaker included. Linear fall-off from `ref` m to `max` m down to 1 - rolloff (-10.5 dB), then flat; behind a
+  // wall x occK (-5 dB) and a low-pass at occLp Hz (speech stays intelligible; a phone speaker has little under 600 Hz).
+  // Never louder than the voice within `ref` m (the microphone test's case).
+  speech: { ref: 1.5, max: 14, rolloff: 0.7, occLp: 2000, occK: 0.56 },
   // Zoya's hints «in the earpiece»: a band-pass like a radio
   radio: { low: 350, high: 3400 },
   listenNear: 8,       // m: Zoya says «Він слухає. Замри.» when a guard stops to listen this close to you

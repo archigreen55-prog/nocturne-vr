@@ -25,8 +25,9 @@ import { VOICES, voiceFile } from '../audio/voiceList.js';
 import { voiceLang, voiceChoice, setVoiceChoice, VOICE_CHOICES } from '../audio/voiceLang.js';
 import { voiceBuffer, loadSamples } from '../audio/samples.js';
 import { playVoiceLine } from '../audio/audio.js';
+import { SMALL, smallFile } from '../audio/voiceList.js';
 
-const local = { barks: null, phase: null, playing: null, hints: new Set(), pendingHint: null, calmT: new Map(), hintT: -1e9 };
+const local = { barks: null, phase: null, playing: null, hints: new Set(), pendingHint: null, calmT: new Map(), hintT: -1e9, smallT: new Map(), smallQ: null, chaseT: new Map() };
 const whoOf = (env) => (env && env.guard && env.guard.id) || 'petrovych';
 const now = () => G.simT || 0;
 const textOf = (who, state, i) => (S.voice[who] && S.voice[who][state] && S.voice[who][state][i]) || '';
@@ -54,11 +55,28 @@ export function bark(env, state, cause = '', opts = {}) {
   const r = B.request(who, state, causeOf(cause), now(), lenOf(who, state), { ...opts, env });
   if (!r || r === 'wait') return 'voiced';   // a line that waits is said from world() when its turn comes
   speak(env, who, state, r.i, r.cut);
+  if (state === 'chase') local.chaseT.set(who, now());
+  if (state === 'searching' && causeOf(cause) === 'missing') later(env, 'tsk');   // Valera: «тц-тц» after «Бракує речі…»
   return 'said';
 }
 function speak(env, who, state, i, cut) {
   const h = play(env.self && env.self.voice, who, state, i, cut);
   env.say(textOf(who, state, i), false, `${who}.${state}.${i}`, h ? h.dur : 0);
+}
+// A guard's small sound (voiceList.js SMALL: «Гм?», a yawn, «Ай!», muttering, «Фух», «Кхм», «тц-тц»): no subtitle, from
+// his place like his lines, never over a line (it is dropped then), each role at most once in CFG.barks.smallGap[role] s
+// per guard. Returns true if it plays. Every device decides its own (they are not sent to friends: the host's
+// gsnd 'yawn' / 'murmur' / … already reach them, see systems/world.js env.sound).
+export function small(env, role) {
+  const who = whoOf(env), s = SMALL[who];
+  if (!s || !s.roles[role] || !env || !env.self || env.self.manual) return false;
+  const B = local.barks, t = now(), k = `${who}:${role}`;
+  if (B && !B.free(t) && role !== 'ouch') return false;   // «Ай!» comes whatever is being said: the can hit now
+  if (t < (local.smallT.get(k) ?? -1e9) + ((CFG.barks.smallGap || {})[role] || 0)) return false;
+  const h = playVoiceLine(env.self.voice, smallFile(who, role), s.gain);
+  if (!h) return false;
+  local.smallT.set(k, t);
+  return true;
 }
 // a line the host chose (systems/net.js `say` with a key): play it here, in this device's voice language
 export function playKey(env, key) {
@@ -90,6 +108,16 @@ function tryHint() {
 export function guardEvent(env, kind) {
   if (kind === 'kettle') hint('start');
   if (kind === 'givesUp' && (local.hints.has('listening') || local.hints.has('tooLoud'))) hint('calm');
+  if (kind === 'givesUp' && now() - (local.chaseT.get(whoOf(env)) ?? -1e9) < 60) later(env, 'phew');   // a chase he gave up on
+}
+
+// a small sound once the line playing has ended (or dropped if one is still going after 4 s)
+function later(env, role) { local.smallQ = { env, role, until: now() + 4 }; }
+function trySmallQ() {
+  const q = local.smallQ;
+  if (!q) return;
+  if (now() > q.until) { local.smallQ = null; return; }
+  if (local.barks && local.barks.free(now())) { local.smallQ = null; small(q.env, q.role); }
 }
 
 function newRound() {
@@ -97,7 +125,7 @@ function newRound() {
   local.playing = null;
   local.barks = local.barks || new Barks(CFG.barks);
   local.barks.reset(now());
-  local.hints = new Set(); local.pendingHint = null; local.calmT = new Map();
+  local.hints = new Set(); local.pendingHint = null; local.calmT = new Map(); local.smallT = new Map(); local.smallQ = null; local.chaseT = new Map();
   G.voicedUntil = 0;
 }
 
@@ -105,7 +133,7 @@ export const voices = {
   id: 'voices',
   init() {
     local.barks = new Barks(CFG.barks);
-    G.voices = { bark, hint, guardEvent, hintBusy: () => !!local.pendingHint || now() - local.hintT < CFG.story.crew.show, playKey, keyText, voiced, lang: voiceLang, state: () => ({ lang: voiceLang(), choice: voiceChoice(), said: local.barks.said, log: local.barks.log.slice(-20), hints: [...local.hints], jokes: local.barks.jokes }) };
+    G.voices = { bark, small, hint, guardEvent, hintBusy: () => !!local.pendingHint || now() - local.hintT < CFG.story.crew.show, playKey, keyText, voiced, lang: voiceLang, state: () => ({ lang: voiceLang(), choice: voiceChoice(), said: local.barks.said, log: local.barks.log.slice(-20), hints: [...local.hints], jokes: local.barks.jokes }) };
     // «Мова голосу / Voice language» (settings): as the game / Ukrainian / English; a new language's pack is loaded at
     // once, and the start buttons wait for it, as they wait for the sounds at boot (ui/start.js)
     const sel = typeof document !== 'undefined' && document.getElementById('voicelang');
@@ -143,6 +171,7 @@ export const voices = {
     }
     tryHint();
     if (G.isGuest) return;
+    trySmallQ();
     const P = G.player.head;
     for (const g of G.guards || []) {
       if (!g || g.manual || !voiced(g.env)) continue;

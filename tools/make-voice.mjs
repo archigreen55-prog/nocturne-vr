@@ -1,8 +1,11 @@
 // The voiced lines (plan 2026-12-12-real-sounds-v2-voice, PR 2): every file in audio/voice/ is made here from the voice
 // agent's files, and audio/voice/LICENSES.md is written from the same list. Run it again when a pack is added or changed:
 //
-//   node tools/make-voice.mjs --src <dir>     <dir>: the voice agent's MP3s and its demo-lines.csv (branch voice-files,
-//                                             incoming/voice/; Valera's and Zhora's packs come the same way)
+//   node tools/make-voice.mjs --src <dir> [--src <dir> …]
+//                                             <dir>: the voice agent's MP3s and its CSV (branch voice-files:
+//                                             incoming/voice/ demo-lines.csv — Petrovych and Zoya; incoming/voice-guards/
+//                                             guards-lines.csv — Valera, Zhora and the guards' small sounds). Give all of
+//                                             them: every file is made again.
 //   node tools/make-voice.mjs --check         only check that audio/voice/ and its LICENSES.md match src/audio/voiceList.js
 //
 // The CSV says which file is which line: its i18n key (guard.bark.<who>.<state>[i] or crew.hint.<who>.<state>), the
@@ -18,17 +21,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(ROOT, 'audio/voice');
 const REF = -12, RATE = 24000, KBPS = 48, PAD = 0.03;
-const { VOICES, VOICE_LANGS, voiceFile } = await import(pathToFileURL(join(ROOT, 'src/audio/voiceList.js')));
+const { VOICES, VOICE_LANGS, voiceFile, SMALL, smallFile } = await import(pathToFileURL(join(ROOT, 'src/audio/voiceList.js')));
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const CHECK = args.includes('--check');
-const SRC = opt('--src');
+const SRCS = args.flatMap((a, i) => (a === '--src' ? [args[i + 1]] : []));
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 // every file the game loads: [path under audio/voice/, who, state, i (0-based), lang]
 const wanted = [];
 for (const lang of VOICE_LANGS) for (const [who, states] of Object.entries(VOICES)) for (const [state, lines] of Object.entries(states.lines)) lines.forEach((_, i) => wanted.push([voiceFile(lang, who, state, i), who, state, i, lang]));
+// the small sounds: one file for every language (state = the role, i = -1, lang = 'all')
+for (const [who, s] of Object.entries(SMALL)) for (const role of Object.keys(s.roles)) wanted.push([smallFile(who, role), who, role, -1, 'all']);
 
 // a CSV line: commas, "quoted, fields"
 function csvRow(s) {
@@ -68,7 +73,7 @@ CREDITS.md says they were made with ElevenLabs, and the itch.io page declares AI
 
 | File (audio/voice/) | Who | Line | Language | Text (the subtitle) | Source file | SHA-256 of the source | Changes | Bytes |
 |---|---|---|---|---|---|---|---|---|
-${rows.map((r) => `| ${r.file} | ${r.who} | ${r.state}[${r.i}] | ${r.lang} | ${r.text.replace(/\|/g, '\\|')} | ${r.src} | ${r.sha.slice(0, 16)}… | silence trimmed to ${PAD * 1000} ms, mono, levelled, MP3 ${RATE / 1000} kHz ${KBPS} kbit/s | ${r.bytes} |`).join('\n')}
+${rows.map((r) => `| ${r.file} | ${r.who} | ${r.i < 0 ? r.state : `${r.state}[${r.i}]`} | ${r.lang} | ${r.text.replace(/\|/g, '\\|')} | ${r.src} | ${r.sha.slice(0, 16)}… | silence trimmed to ${PAD * 1000} ms, mono, levelled, MP3 ${RATE / 1000} kHz ${KBPS} kbit/s | ${r.bytes} |`).join('\n')}
 `;
 }
 
@@ -81,16 +86,25 @@ if (CHECK) {
   if (missing.length || extra.length || unlisted.length) { console.log('audio/voice/: missing', missing, 'not in the list', extra, 'no licence row', unlisted); process.exit(1); }
   console.log(`audio/voice/: ${want.size} files, as listed`); process.exit(0);
 }
-if (!SRC) { console.log('usage: node tools/make-voice.mjs --src <dir> | --check'); process.exit(2); }
+if (!SRCS.length) { console.log('usage: node tools/make-voice.mjs --src <dir> | --check'); process.exit(2); }
 
-const csv = readFileSync(join(SRC, 'demo-lines.csv'), 'utf8').split(/\r?\n/).filter(Boolean);
-const head = csvRow(csv[0]), col = (n) => head.indexOf(n);
 const byPath = new Map();
-for (const line of csv.slice(1)) {
-  const r = csvRow(line), k = parseKey(r[col('key')]);
-  if (!k) throw new Error(`unknown key ${r[col('key')]}`);
-  const [who, state, i] = k, lang = r[col('language')];
-  byPath.set(voiceFile(lang, who, state, i), { who, state, i, lang, text: r[col('text')], src: r[col('file')] });
+for (const SRC of SRCS) for (const name of readdirSync(SRC).filter((f) => f.endsWith('.csv'))) {
+  const csv = readFileSync(join(SRC, name), 'utf8').split(/\r?\n/).filter(Boolean);
+  const head = csvRow(csv[0]), col = (n) => head.indexOf(n);
+  for (const line of csv.slice(1)) {
+    const r = csvRow(line), key = r[col('key')], src = join(SRC, r[col('file')]);
+    if (/^sound:/.test(key)) {   // a small sound: the role whose source name is the CSV's `line`
+      const who = r[col('character')], roles = (SMALL[who] || { roles: {} }).roles;
+      const role = Object.keys(roles).find((k) => roles[k] === r[col('line')]);
+      if (role) byPath.set(smallFile(who, role), { who, state: role, i: -1, lang: 'all', text: r[col('text')], src });
+      continue;
+    }
+    const k = parseKey(key);
+    if (!k) throw new Error(`unknown key ${key}`);
+    const [who, state, i] = k, lang = r[col('language')];
+    byPath.set(voiceFile(lang, who, state, i), { who, state, i, lang, text: r[col('text')], src });
+  }
 }
 mkdirSync(OUT, { recursive: true });
 for (const f of readdirSync(OUT, { recursive: true }).filter((f) => f.endsWith('.mp3'))) unlinkSync(join(OUT, f));
@@ -98,14 +112,14 @@ const rows = [];
 for (const [file, who, state, i, lang] of wanted) {
   const r = byPath.get(file);
   if (!r) throw new Error(`no source for ${file} (${who}.${state}[${i}], ${lang}) in the CSV`);
-  const src = join(SRC, r.src), out = join(OUT, file);
+  const src = r.src, out = join(OUT, file);
   mkdirSync(join(out, '..'), { recursive: true });
   // trim the silence at both ends (to -50 dB), then put PAD back
   const trim = `silenceremove=start_periods=1:start_threshold=-50dB:start_silence=${PAD},areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=${PAD},areverse`;
   const gain = REF - loudest(pcm(['-i', src, '-af', trim]));
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-af', `${trim},volume=${gain.toFixed(2)}dB,alimiter=limit=0.98:level=false`,
     '-ac', '1', '-ar', String(RATE), '-c:a', 'libmp3lame', '-b:a', `${KBPS}k`, '-map_metadata', '-1', '-id3v2_version', '0', out]);
-  rows.push({ file, ...r, sha: sha(readFileSync(src)), bytes: statSync(out).size });
+  rows.push({ file, ...r, src: r.src.split(/[\\/]/).pop(), sha: sha(readFileSync(src)), bytes: statSync(out).size });
   console.log(`${file}  ${statSync(out).size} bytes  (${gain >= 0 ? '+' : ''}${gain.toFixed(1)} dB)  ${r.text}`);
 }
 writeFileSync(join(OUT, 'LICENSES.md'), licences(rows));

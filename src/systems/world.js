@@ -8,7 +8,8 @@ import { Player } from '../xr/player.js';
 import { Board, money } from '../ui/board.js';
 import { Mic, Breath } from '../audio/mic.js';
 import { ScreamRecorder } from '../audio/scream.js';
-import { playCash, Siren, playGrunt, playKettle, playFlush, playRing, playMurmur, playYawn, playRadio } from '../audio/audio.js';
+import { setVoiceSpeakers } from '../audio/samples.js';
+import { playCash, Siren, playGrunt, playKettle, playFlush, playRing, playRadio } from '../audio/audio.js';
 import { evaluate, recordStars, recordBits } from '../game/contracts.js';
 import { NoiseSystem } from '../noise/noise.js';
 import { Loot } from '../loot/items.js';
@@ -59,6 +60,8 @@ export const world = {
     const { renderer, camera, scene } = G;
     const t0 = performance.now();
     const level = G.level = buildCurrentLevel();
+    // the voices this house needs (audio/samples.js loads only theirs): its guards and Zoya
+    setVoiceSpeakers([(level.guard && level.guard.id) || 'petrovych', ...(level.guard2 ? [level.guard2.id || 'petrovych'] : []), 'zoya']);
     scene.add(level.group);
     const SPAWN = level.spawn;
     // the map's own van: the drop-off ring and the "at the van" zone (kept across difficulty resets)
@@ -115,6 +118,7 @@ export const world = {
         },
         // PR 2: a voiced line of the table «state × cause» (false: this guard has no voice pack — a grunt instead)
         bark: (state, cause, opts) => (G.voices ? G.voices.bark(env, state, cause, opts) : false),
+        small: (role) => !!(G.voices && G.voices.small(env, role)),
         voiced: () => !!(G.voices && G.voices.voiced(env)),
         event: (kind) => { if (G.voices) G.voices.guardEvent(env, kind); },
         sound: (kind, x, z, o) => {
@@ -124,9 +128,9 @@ export const world = {
           if (kind === 'kettle') { const a = at(x, z); playKettle(a.pos, a.occ, o.dur, o.whistleAt, o.whistleFor); }
           else if (kind === 'flush') { const a = at(x, z); playFlush(a.pos, a.occ); }
           else if (kind === 'ring') playRing(v);
-          else if (kind === 'murmur') playMurmur(v);
-          else if (kind === 'yawn') playYawn(v);
-          else if (kind === 'radio') playRadio(v);
+          else if (kind === 'murmur') env.small('mutter');   // recorded (14.12): his muttering / Zhora's humming
+          else if (kind === 'yawn') env.small('yawn');
+          else if (kind === 'radio') { if (env.small('ahem')) setTimeout(() => playRadio(v), 700); else playRadio(v); }   // Valera clears his throat first
           else if (kind === 'grunt' && !env.voiced()) playGrunt(v, 'alarm');   // a voiced guard: its own lines (systems/voices.js)
         },
       };

@@ -32,7 +32,8 @@ for (const [n, C] of CASES.entries()) {
     await page.waitForFunction(() => window.__game.playing);
     const r = await page.evaluate(async ({ C, n }) => {
       const g = window.__game, m = g.mic, P = g.patrol;
-      const A = await import('./src/audio/audio.js'), L = await import('./src/audio/voiceList.js'), VL = await import('./src/audio/voiceLang.js'), K = await import('./src/config/index.js');
+      const A = await import('./src/audio/audio.js'), L = await import('./src/audio/voiceList.js'), VL = await import('./src/audio/voiceLang.js'), K = await import('./src/config/index.js'), SM = await import('./src/audio/samples.js');
+      SM.setVoiceSpeakers(null); await SM.loadSamples();   // every guard's voice (the dacha's page loads only Petrovych's)
       // the microphone: the room, or the game's sound from the speaker, or the player's probe
       window.__voice = null;
       m.feed = (mm) => window.__voice ?? Math.max(C.room + (Math.random() - 0.5) * 2, mm.gameDb + C.leak);
@@ -48,7 +49,9 @@ for (const [n, C] of CASES.entries()) {
       const probeOff = () => { window.__voice = null; window.__probeEnd = m.t; };
       const lines = [];
       for (const [who, p] of Object.entries(L.VOICES)) for (const [st, l] of Object.entries(p.lines)) l.forEach((_, i) => lines.push([who, st, i]));
-      const mine = Array.from({ length: 8 }, (_, k) => lines[(n * 8 + k) % lines.length]);
+      for (const [who, x] of Object.entries(L.SMALL)) for (const role of Object.keys(x.roles)) lines.push([who, role, -1]);   // the small sounds too
+      // the 5 cases x 8 lines spread over every voice (Petrovych, Valera, Zhora, Zoya, the small sounds)
+      const mine = Array.from({ length: 8 }, (_, k) => lines[Math.floor(((n * 8 + k) * lines.length) / 40) % lines.length]);
       const wait = (ms) => new Promise((x) => setTimeout(x, ms));
       const micWait = async (s) => { const t0 = m.t, w0 = performance.now(); while (m.t - t0 < s && performance.now() - w0 < 20000) await wait(20); };
       // the live floor settles in the room (a noisy room: from the calibrated -62 up to its own level; no line yet)
@@ -57,8 +60,8 @@ for (const [n, C] of CASES.entries()) {
       await micWait(1.5); noises = 0; kinds.length = 0;   // counted from here: the lines
       const out = { lines: [], floorMoves: [], back: [], whispers: 0, whisperTries: 0, shouts: 0, shoutTries: 0, levels: { quiet: 0, other: 0 }, bus: -100 };
       for (const [k, [who, st, i]] of mine.entries()) {
-        const f0 = m.floorDb, p = L.VOICES[who];
-        const h = A.playVoiceLine(p.radio ? null : P.voice, L.voiceFile(VL.voiceLang(), who, st, i), p.gain, p.radio ? K.CFG.barks.radio : null);
+        const f0 = m.floorDb, p = i < 0 ? L.SMALL[who] : L.VOICES[who];
+        const h = A.playVoiceLine(p.radio ? null : P.voice, i < 0 ? L.smallFile(who, st) : L.voiceFile(VL.voiceLang(), who, st, i), p.gain, p.radio ? K.CFG.barks.radio : null);
         if (!h) { out.lines.push(`${who}.${st}.${i}: not played`); continue; }
         out.lines.push(`${who}.${st}.${i}`);
         const shoutProbe = k % 2 === 1;
