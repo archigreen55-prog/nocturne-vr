@@ -84,4 +84,9 @@ export const mic = {
   voiceGap: 0.35,
 };
 
-export const scream = { buffer: 4, before: 2, after: 1 };   // mic ring buffer (memory only) and the saved clip
+export const scream = {
+  buffer: 4, before: 2, after: 1,   // mic ring buffer (memory only) and the saved clip
+  // the game's bus next to it (audio/screamEcho.js): the bus ring is busLead s longer (the echo arrives
+  // up to that much later); an echo is «there» when the delay's peak stands `sure` times over the rest
+  busLead: 0.5, sure: 20,
+};

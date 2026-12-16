@@ -8,6 +8,8 @@
 // (tests/quarantine.mjs) cannot be here. A smoke test that turns out flaky: fix it, or move it out of here and into
 // the quarantine with its reason — never just delete the line.
 export const SMOKE = [
+  // the scream replay's echo arithmetic (Node only, seconds)
+  { file: 'screamEcho', name: 'scream echo (PR A, §5.1)' },
   // the page loads, everywhere
   { file: 'boot', name: 'boot: a module of the game fails once on the first visit' },
   { file: 'boot', name: 'boot: a module fails every time' },

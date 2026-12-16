@@ -46,6 +46,9 @@ export function suspendAudio() {
   ctx.suspend().catch(() => { ours = false; });
 }
 
+// A silent tap on the game's bus (the scream recorder keeps it next to the microphone: screamEcho.js)
+export function tapBus(node) { audioContext(); if (master) master.connect(node); }
+
 // ---------- the game's own sound, measured (plan-phone-mode §2.3, decision §9 p. 10) ----------
 // An analyser on the shared bus (everything the game plays goes through `master`; the scream replay
 // and the microphone's silent taps do not). The microphone compares what it hears with this level:
