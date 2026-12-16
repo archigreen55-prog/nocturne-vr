@@ -889,6 +889,14 @@ export default {
     vrLabel: 'Біг у VR:',
     vrSpeeds: { fast: 'швидкий', slow: 'м\'якший', off: 'вимкнено' },
   },
+  music: {   // налаштування: рядок «Музика: 70%» (systems/music.js) і перемикач звуків вулиці в ньому (systems/placeSound.js)
+    label: 'Музика:',
+    value: (p) => `${p}%`,
+    off: 'вимк',
+    street: (on) => `Вулиця: ${on ? 'увімк' : 'вимк'}`,
+    down: 'тихіше',
+    up: 'гучніше',
+  },
   bright: {
     label: 'Яскравість:',
     value: (n, of) => `${n}/${of}`,

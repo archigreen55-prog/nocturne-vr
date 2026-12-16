@@ -882,6 +882,14 @@ export default {
     vrLabel: 'Running in VR:',
     vrSpeeds: { fast: 'fast', slow: 'gentler', off: 'off' },
   },
+  music: {   // settings: the row «Music: 70%» (systems/music.js) and the street sounds' switch in it (systems/placeSound.js)
+    label: 'Music:',
+    value: (p) => `${p}%`,
+    off: 'off',
+    street: (on) => `Street: ${on ? 'on' : 'off'}`,
+    down: 'quieter',
+    up: 'louder',
+  },
   bright: {
     label: 'Brightness:',
     value: (n, of) => `${n}/${of}`,

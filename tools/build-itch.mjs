@@ -138,6 +138,17 @@ export function check(files) {
       for (const f of set) if (f.startsWith(V.VOICE_DIR) && f.endsWith('.mp3') && !named.has(f)) errors.push(`${f}: a voice file src/audio/voiceList.js does not name`);
     }
   }
+  // the music (src/audio/musicList.js, imports nothing): every file in the zip with this letter case, nothing unnamed
+  if (set.has('src/audio/musicList.js')) {
+    let M = null;
+    try { M = new Function(`${text('src/audio/musicList.js').replace(/^export /gm, '')}\nreturn { MUSIC_DIR, musicFiles };`)(); }
+    catch (e) { errors.push(`src/audio/musicList.js: cannot be read here (${e.message}); it must import nothing`); }
+    if (M) {
+      const named = new Set(M.musicFiles().map((f) => M.MUSIC_DIR + f));
+      for (const f of named) ref('index.html', f, 'music');
+      for (const f of set) if (f.startsWith(M.MUSIC_DIR) && f.endsWith('.mp3') && !named.has(f)) errors.push(`${f}: a music file src/audio/musicList.js does not name`);
+    }
+  }
   return errors;
 }
 

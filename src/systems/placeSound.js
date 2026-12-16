@@ -4,6 +4,8 @@
 // the road is nearer.
 import { G } from './state.js';
 import { loadSetting, saveSetting } from '../settings.js';
+import { bindPress } from '../ui/press.js';
+import { S } from '../i18n/index.js';
 import { PlaceAmbience, ambienceAllowed } from '../audio/placeSfx.js';
 import { HOUSE } from '../world/level.js';
 import { YARD_FENCE_Z } from '../world/yard.js';
@@ -18,10 +20,15 @@ export const placeSound = {
     // «Звуки вулиці» (settings, both phone and PC): the crickets and the other street backgrounds; saved between runs
     G.streetSounds = loadSetting('streetSounds', 'on') !== 'off';
     const sel = typeof document !== 'undefined' && document.getElementById('streetsounds');
+    // its button in the settings' sound row (systems/music.js has the row's volume): «Вулиця: увімк» ↔ «Вулиця: вимк»
+    const btn = typeof document !== 'undefined' && document.getElementById('streetbtn');
+    const show = () => { if (btn) { btn.textContent = S.music.street(G.streetSounds); btn.classList.toggle('on', G.streetSounds); } };
+    if (btn) bindPress(btn, () => { sel.value = G.streetSounds ? 'off' : 'on'; sel.dispatchEvent(new Event('change')); });
     if (sel) {
       sel.value = G.streetSounds ? 'on' : 'off';
+      show();
       sel.addEventListener('change', () => {
-        G.streetSounds = sel.value !== 'off'; saveSetting('streetSounds', G.streetSounds ? 'on' : 'off');
+        G.streetSounds = sel.value !== 'off'; saveSetting('streetSounds', G.streetSounds ? 'on' : 'off'); show();
         if (!G.streetSounds) amb.update(0, 'yard', false);   // at once, also in a pause / the menu (the world's tick does not run there): the crickets fade out within a second
       });
     }
