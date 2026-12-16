@@ -8,7 +8,8 @@ import { Player } from '../xr/player.js';
 import { Board, money } from '../ui/board.js';
 import { Mic, Breath } from '../audio/mic.js';
 import { ScreamRecorder } from '../audio/scream.js';
-import { playCash, Siren, playGrunt, playKettle, playFlush, playRing, playMurmur, playYawn, playRadio } from '../audio/audio.js';
+import { setVoiceSpeakers } from '../audio/samples.js';
+import { playCash, Siren, playGrunt, playKettle, playFlush, playRing, playRadio } from '../audio/audio.js';
 import { evaluate, recordStars, recordBits } from '../game/contracts.js';
 import { NoiseSystem } from '../noise/noise.js';
 import { Loot } from '../loot/items.js';
@@ -59,6 +60,8 @@ export const world = {
     const { renderer, camera, scene } = G;
     const t0 = performance.now();
     const level = G.level = buildCurrentLevel();
+    // the voices this house needs (audio/samples.js loads only theirs): its guards and Zoya
+    setVoiceSpeakers([(level.guard && level.guard.id) || 'petrovych', ...(level.guard2 ? [level.guard2.id || 'petrovych'] : []), 'zoya']);
     scene.add(level.group);
     const SPAWN = level.spawn;
     // the map's own van: the drop-off ring and the "at the van" zone (kept across difficulty resets)
@@ -101,11 +104,23 @@ export const world = {
         level, nav, alert, listener, loot, guard, secondary,
         roundTime: () => (G.round.phase === 'heist' ? G.round.t : null),
         onMischief: (kind) => score(kind),   // W2b: a trick that worked (device, throw)
-        say: (text, fromHost) => {
+        // key, dur: a voiced line (systems/voices.js): its key goes to the friends, who hear it in their own voice
+        // language and read it in their own game language; its subtitle stays while it is said
+        say: (text, fromHost, key, dur) => {
+          if (key && fromHost) { text = (G.voices && G.voices.keyText(key)) || text; dur = G.voices ? G.voices.playKey(env, key) : 0; }
+          const t = G.simT || 0;
+          // a line said aloud keeps its subtitle until it ends: a written-only line (the radio call) does not cover it
+          if (!key && G.voicedUntil > t) { if (G.netEvent && !fromHost) G.netEvent('say', { g: G.guards.indexOf(env.self), text }); return; }
+          if (key) G.voicedUntil = t + (dur || 0);
           G.guardName = (guard && guard.name) || S.guard.name;   // W7: «Петрович: …» (the mansion: Валера / Жора)
-          G.guardSaid = text; G.guardLine = `${G.guardName}: ${text}`; G.guardLineT = 3.5; G.wristTimer = 0;
-          if (G.netEvent && !fromHost) G.netEvent('say', { g: G.guards.indexOf(env.self), text });   // the friends hear it too
+          G.guardSaid = text; G.guardLine = `${G.guardName}: ${text}`; G.guardLineT = Math.max(CFG.barks.minShow, (dur || 0) + 0.5); G.wristTimer = 0;
+          if (G.netEvent && !fromHost) G.netEvent('say', key ? { g: G.guards.indexOf(env.self), text, key } : { g: G.guards.indexOf(env.self), text });   // the friends hear it too
         },
+        // PR 2: a voiced line of the table «state × cause» (false: this guard has no voice pack — a grunt instead)
+        bark: (state, cause, opts) => (G.voices ? G.voices.bark(env, state, cause, opts) : false),
+        small: (role) => !!(G.voices && G.voices.small(env, role)),
+        voiced: () => !!(G.voices && G.voices.voiced(env)),
+        event: (kind) => { if (G.voices) G.voices.guardEvent(env, kind); },
         sound: (kind, x, z, o) => {
           if (G.netEvent) G.netEvent('gsnd', { g: G.guards.indexOf(env.self), kind, x, z, o });
           const L = player.head, v = env.self.voice;
@@ -113,10 +128,10 @@ export const world = {
           if (kind === 'kettle') { const a = at(x, z); playKettle(a.pos, a.occ, o.dur, o.whistleAt, o.whistleFor); }
           else if (kind === 'flush') { const a = at(x, z); playFlush(a.pos, a.occ); }
           else if (kind === 'ring') playRing(v);
-          else if (kind === 'murmur') playMurmur(v);
-          else if (kind === 'yawn') playYawn(v);
-          else if (kind === 'radio') playRadio(v);
-          else if (kind === 'grunt') playGrunt(v, 'alarm');
+          else if (kind === 'murmur') env.small('mutter');   // recorded (14.12): his muttering / Zhora's humming
+          else if (kind === 'yawn') env.small('yawn');
+          else if (kind === 'radio') { if (env.small('ahem')) setTimeout(() => playRadio(v), 700); else playRadio(v); }   // Valera clears his throat first
+          else if (kind === 'grunt' && !env.voiced()) playGrunt(v, 'alarm');   // a voiced guard: its own lines (systems/voices.js)
         },
       };
       return env;
@@ -189,6 +204,9 @@ export const world = {
       const ey = e.source === 'world' ? e.y : (e.who || player).floorY;   // a dropped item's noise is at its height; a player's noises on that player's floor
       let best = null, bestK = 0;
       for (const g of guards) { const k = g.audible(e, ey); if (k > bestK) { bestK = k; best = g; } }
+      if (best) best.heard(e.kind);   // the cause of what it says next (systems/voices.js)
+      // Zoya: a guard heard your voice — that was no whisper
+      if (best && e.kind === 'voice' && e.source === 'player' && (e.who || player) === G.player && G.voices) G.voices.hint('tooLoud');
       if (e.kind === 'shout') shoutHeard(best, bestK, e, ey);
       // the suspicion first: a small noise (still under CFG.alert.investigateAt) only gets a glance and a «?»
       else if (best) { alert.add(CFG.alert.points[e.kind] ?? 20, e.x, e.z); best.reactTo(e, ey); }

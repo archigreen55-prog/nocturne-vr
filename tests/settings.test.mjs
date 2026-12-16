@@ -7,7 +7,7 @@ import { browser, open, test, base, LAND, preview, playPhone, fingerPressEl, pm,
 const VP = { ...LAND, viewport: { width: 667, height: 375 }, screen: { width: 667, height: 375 } };
 const rows = (page) => page.evaluate(() => [...document.querySelectorAll('#setsheet .set-row')].filter((r) => r.getBoundingClientRect().width > 0).map((r) => { const b = r.getBoundingClientRect(); return { t: r.firstElementChild.textContent.trim().replace(/\s+/g, ' '), x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), r: Math.round(b.right), b: Math.round(b.bottom) }; }));
 
-test('settings in the menu (phone, 667x375): 12 rows of one height in two columns, all inside the screen, nothing scrolls', async () => {
+test('settings in the menu (phone, 667x375): 12 rows of one height in two columns (PR 2: «Мова голосу» is a button in the header), all inside the screen, nothing scrolls', async () => {
   const ctx = await newContext(browser, VP);
   const { page, errors } = await open(ctx, base + '?page=settings');
   await page.waitForFunction(() => !document.querySelector('#overlay section[data-page="settings"]').hidden, null, { timeout: 10000 });
@@ -15,7 +15,7 @@ test('settings in the menu (phone, 667x375): 12 rows of one height in two column
   const R = await rows(page);
   assert.equal(R.length, 12, `12 rows: ${R.map((r) => r.t)}`);
   assert.deepEqual([...new Set(R.map((r) => r.h))], [44], `all rows one height: ${JSON.stringify(R.map((r) => [r.t, r.h]))}`);
-  assert.equal(new Set(R.map((r) => r.x)).size, 2, 'two columns');
+  assert.equal(new Set(R.map((r) => r.x)).size, 2, `two columns: ${JSON.stringify(R.map((r) => [r.t, r.x, r.y, r.w]))}`);
   assert.ok(R.every((r) => r.r <= 667 && r.b <= 375 && r.x >= 0 && r.y >= 0), `inside the screen: ${JSON.stringify(R.filter((r) => r.r > 667 || r.b > 375))}`);
   const sc = await page.evaluate(() => { const c = document.querySelector('#overlay .card'); return { sh: c.scrollHeight, ch: c.clientHeight, doc: document.documentElement.scrollHeight }; });
   assert.ok(sc.sh <= sc.ch + 1, `the card does not scroll (${sc.sh} > ${sc.ch})`);

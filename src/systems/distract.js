@@ -10,7 +10,7 @@ import { CFG } from '../config/index.js';
 import { Devices, power } from '../world/devices.js';
 import { ThrowArc, aimVelocity } from '../loot/throw.js';
 import { Builder } from '../world/level.js';
-import { RadioVoice, playSwitch, playBreaker, playHouseRing, playOuch } from '../audio/distractSfx.js';
+import { RadioVoice, playSwitch, playBreaker, playHouseRing } from '../audio/distractSfx.js';
 import { G } from './state.js';
 import { flash } from './messages.js';
 import { score } from './traps.js';
@@ -228,7 +228,7 @@ export const distract = {
         if (Math.hypot(p.x - g.x, p.z - g.z) > H.radius || h < H.height[0] || h > H.height[1]) continue;
         it.hitGuard = true; it.vel.x *= -0.25; it.vel.z *= -0.25;
         local.stats.hits++; score('hit');   // W2b: mischief points
-        g.env.say(S.throw.ouch); playOuch(g.voice);
+        g.env.say(S.throw.ouch); if (g.env.small) g.env.small('ouch');   // his own «Ай!» / «Ой!» / «Ой-йой!» (14.12)
         G.alert.add(H.points, g.x, g.z);
         const f = it.thrownFrom;
         if (g.state !== 'chase' && !G.alert.full && f) g.react(f.x, f.z, G.level.floorIndex ? G.level.floorIndex(f.y - 1) : undefined);

@@ -50,7 +50,7 @@ export const guards = {
     if (heavy && !this.nearHeavy) flash(S.mansion.items.heavy, 2.5);
     this.nearHeavy = heavy;
     if (!patrol2) return;
-    if (G.caughtT < 0 && !G.isGuest && patrol2.update(dt, G.players) === 'caught') caught(patrol2.caughtWho);
+    if (G.caughtT < 0 && !G.isGuest && patrol2.update(dt, G.players) === 'caught') { patrol2.speak('catches'); caught(patrol2.caughtWho); }
     if (patrol2.lamp) {
       updateFlashMask(patrol2.x, patrol2.z, level.doors, patrol2.y, 1);
       // the lamp's own shadow map on the floor plan (enemies/flashWalls.js): the walls of its floor, within its reach

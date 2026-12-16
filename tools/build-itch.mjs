@@ -126,6 +126,18 @@ export function check(files) {
       for (const f of set) if (f.startsWith(dir) && !named.has(f)) errors.push(`${f}: a sound file src/audio/sfxList.js does not name`);
     }
   }
+  // the voiced lines (src/audio/voiceList.js, PR 2; it imports nothing, so it is read here as it is): every language's
+  // pack is in the zip with this letter case, and nothing under the voices' folder is left unnamed
+  if (set.has('src/audio/voiceList.js')) {
+    let V = null;
+    try { V = new Function(`${text('src/audio/voiceList.js').replace(/^export /gm, '')}\nreturn { VOICE_DIR, VOICE_LANGS, voiceFiles, allVoiceFiles };`)(); }
+    catch (e) { errors.push(`src/audio/voiceList.js: cannot be read here (${e.message}); it must import nothing`); }
+    if (V) {
+      const named = new Set(V.allVoiceFiles().map((f) => V.VOICE_DIR + f));
+      for (const f of named) ref('index.html', f, 'voiced line');
+      for (const f of set) if (f.startsWith(V.VOICE_DIR) && f.endsWith('.mp3') && !named.has(f)) errors.push(`${f}: a voice file src/audio/voiceList.js does not name`);
+    }
+  }
   return errors;
 }
 

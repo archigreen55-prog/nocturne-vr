@@ -31,7 +31,7 @@ test('texts: en.js and uk.js have the same keys, of the same kind (text / functi
   }
   // the only Ukrainian in en.js: the languages' own names (the settings name every language in itself)
   for (const [k, v] of Object.entries(en)) {
-    if (k.startsWith('lang.')) continue;
+    if (k.startsWith('lang.') || k === 'voice.lang.uk') continue;   // (PR 2: the voice's «УКР», like the game's)
     const text = typeof v === 'function' ? v.toString() : JSON.stringify(v);
     assert.equal(CYR.test(text), false, `en.js ${k}: ${text.slice(0, 80)}`);
   }

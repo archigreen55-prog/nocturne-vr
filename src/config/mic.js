@@ -38,6 +38,11 @@ export const mic = {
   bleedDefaultVr: -30,   // headset speakers a few cm from its microphone
   maskWhisper: 4,
   maskShout: 8,
+  // PR 2: while a guard's (or Zoya's) recorded voice is said, and maskVoiceTail s after it, the whisper boundary
+  // sits maskVoiceLine dB more above the game: a voice from the speaker is the sound most like a player's, and a
+  // speaker louder than its calibration (test barks-mic, case 4: +6 dB) would otherwise read as a whisper
+  maskVoiceLine: 6,
+  maskVoiceTail: 0.25,
   shoutOverAgc: 6,       // shout step skipped and the browser keeps auto gain on (iPhone): voice + this
   coverDrop: 10,         // "microphone covered?": the level this many dB under your calibrated silence...
   coverSecs: 3,          // ...for this many seconds

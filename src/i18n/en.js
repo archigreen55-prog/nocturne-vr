@@ -1672,4 +1672,43 @@ export default {
     copied: 'Copied',
     copyFailed: 'Couldn’t: select the text above',
   },
+  // the voiced lines' subtitles (see uk.js)
+  voice: {
+    langTitle: 'Voice language',
+    langLabel: 'Voice:',
+    lang: { game: 'as game', uk: 'УКР', en: 'ENG' },
+    petrovych: {
+      calm: ['Well then, old house, time for a nap?', 'Tea time. One small joy.', 'Quiet. Suspiciously quiet.'],
+      hears: ['Scratching… Mice?', 'Mice don’t stomp.', 'Cat? …I don’t have a cat.'],
+      searching: ['I’ll go look. Tea can wait.', 'Here, kitty… kitty…', 'It stood here. Now it doesn’t.'],
+      alarm: ['Control! It’s not the cat!', 'Mice don’t scream!', 'Control, a burglar! A real one!'],
+      chase: ['Stop! My tea’s going cold!', 'Put it back where it was!', 'Stop stomping! You’ll wake the house!'],
+      givesUp: ['Hearing things.', 'Mice. Definitely mice.', 'Gone. Back to my tea.'],
+      catches: ['So you’re the cat?', 'Got you. Tea?'],
+    },
+    valera: {
+      calm: ['Rounds. Point one: no yawning.', 'Tea on schedule. Even at night.', 'Quiet. Nothing to write down.'],
+      hears: ['A rustle? No rule for that.', 'Somebody’s shuffling. Zhora, that you?', 'Chatting at night? Against the rules.'],
+      searching: ['Must take a look. Point three.', 'Flashlight: fetch.', 'Item missing. Nobody left a receipt.'],
+      alarm: ['Zhora, burglar! Not a drill!', 'Zhora, somebody’s screaming! Alarm!', 'I’m on the door. Nobody leaves!'],
+      chase: ['Freeze! Got a receipt?', 'Goods back on the shelf! Now!', 'No running in the aisles!'],
+      givesUp: ['Nothing whatsoever. Logging it.', 'Probably Zhora. It’s always Zhora.', 'Gone. And no receipt either.'],
+      catches: ['Need a bag? Kidding.', 'Final point: caught.'],
+    },
+    zhora: {
+      calm: ['Quiet. Boring. Coffee, please.', 'Valera, coffee run. Upstairs is empty.', 'Empty mug. Empty life.'],
+      hears: ['Something’s rustling. And I’m out of coffee.', 'Footsteps? Valera, you’re downstairs, right?', 'Who’s there? Valera, say it’s you.'],
+      searching: ['Going to look. Why am I going?', 'Lamp, shine. I’m scared.', 'Something’s gone. Hopefully not the coffee machine.'],
+      alarm: ['Valera, a burglar! An actual one!', 'Valera, that shriek wasn’t me!', 'Running for the door! Hands off my coffee!'],
+      chase: ['Stop! Or I’ll run away myself!', 'Drop it! They’ll dock my pay!', 'Wait up! I’m only a student!'],
+      givesUp: ['Imagined it. Not enough coffee.', 'Empty. Not a word to Valera.', 'Gone. Phew. I mean: shame.'],
+      catches: ['Caught one! Wow. Can’t believe it.', 'Gotcha! Valera, what do I do now?'],
+    },
+    zoya: {
+      start: ['Shhh. He’s putting the kettle on. Move.'],
+      listening: ['He’s listening. Freeze.'],
+      tooLoud: ['Shhh. That was not a whisper.'],
+      calm: ['Close one. Back to work.'],
+    },
+  },
 };

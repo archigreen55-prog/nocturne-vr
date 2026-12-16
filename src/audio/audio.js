@@ -1,9 +1,13 @@
 // One shared AudioContext (microphone analysis, scream replay, the game's sounds). Browsers only
 // let it run after a user gesture, so unlock() is called from clicks and from Enter VR.
 // The guard's step, a thing on the floor, the grab and the coins are recordings (audio/sfx/, loaded at boot by
-// ./samples.js, plan 2026-12-10-real-sounds); the rest is still synthesised here, until its recording lands.
+// ./samples.js, plan 2026-12-10-real-sounds), so are the voiced lines (audio/voice/, playVoiceLine); the rest is still
+// synthesised here, until its recording lands.
 // Positional sounds go through an HRTF panner; behind walls or closed doors they are muffled (low-pass + quieter).
-import { playSample } from './samples.js';
+import { playSample, voiceBuffer, sampleState } from './samples.js';
+import { VOICES, voiceFile } from './voiceList.js';
+import { voiceLang } from './voiceLang.js';
+import { CFG } from '../config/index.js';
 
 let ctx = null;
 let master = null;
@@ -64,8 +68,8 @@ export function gameBusDb() {
 }
 
 // Calibration step "Звуки гри": ~3 s of typical loud game sounds at the game's own volume (steps,
-// a door creak, the guard's shout, heartbeat, a siren burst), so the microphone can measure how much
-// of the game it hears. Returns the length in s.
+// a door creak, the guard's voice («Миші не кричать!»), heartbeat, a siren burst), so the microphone can measure how
+// much of the game it hears. Returns the length in s.
 export function playSampleSounds() {
   if (!ready()) return 0;
   const v = new Voice3D(1, false), t = ctx.currentTime;
@@ -76,7 +80,11 @@ export function playSampleSounds() {
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t0 + 1.5); g.gain.linearRampToValueAtTime(0.25, t0 + 1.6); g.gain.linearRampToValueAtTime(0, t0 + 2.1);
     o.connect(bp).connect(g).connect(dst); o.start(t0 + 1.5); o.stop(t0 + 2.2);
   });
-  setTimeout(() => playGrunt(v, 'alarm'), 1700);
+  // the guard's voice: a voiced line (PR 2, plan §В.5: speech may leak into the microphone more than steps do), at the
+  // level the game plays it; the old «Гей!» only if the voices are not loaded
+  // (the house's own guard: this page loads only its guards' voices, audio/samples.js setVoiceSpeakers)
+  const who = ['petrovych', 'valera', 'zhora'].find((w) => VOICES[w] && voiceBuffer(voiceFile(voiceLang(), w, 'alarm', 1))) || 'petrovych';
+  setTimeout(() => { if (!playVoiceLine(v, voiceFile(voiceLang(), who, 'alarm', 1), VOICES[who].gain)) playGrunt(v, 'alarm'); }, 1100);
   setTimeout(() => playHeartbeat(), 2200);
   oneShot(null, false, 3.2, 1, (dst) => {
     const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(620, t + 2.2); o.frequency.linearRampToValueAtTime(900, t + 3);
@@ -165,19 +173,42 @@ export class Voice3D {
   }
   setPos(x, y, z) {
     if (!this.ok || !this.panner) return;
+    if (this.sib) this.sib.setPos(x, y, z);
     const p = this.panner, t = ctx.currentTime;
     if (p.positionX) { p.positionX.setValueAtTime(x, t); p.positionY.setValueAtTime(y, t); p.positionZ.setValueAtTime(z, t); }
     else p.setPosition(x, y, z);
   }
   // behind a wall: muffled and quieter (plan §7: low-pass + -12 dB)
   setOccluded(occ) {
-    if (!this.ok || occ === this.occluded) return;
+    if (!this.ok) return;
+    if (this.sib) this.sib.setOccluded(occ);
+    if (occ === this.occluded) return;
     this.occluded = occ;
-    const t = ctx.currentTime;
-    this.lp.frequency.setTargetAtTime(occ ? 650 : 20000, t, 0.05);
-    this.out.gain.setTargetAtTime(occ ? this.base * 0.25 : this.base, t, 0.05);
+    const t = ctx.currentTime, k = this.occK || 0.25;
+    this.lp.frequency.setTargetAtTime(occ ? this.occLp || 650 : 20000, t, 0.05);
+    this.out.gain.setTargetAtTime(occ ? this.base * k : this.base, t, 0.05);
   }
-  dispose() { if (this.ok) this.out.disconnect(); }
+  // The guard's speech (PR 2 fix, 14.12): a line goes from the same place as the steps, but a voice must stay audible
+  // wherever its subtitle shows — on a phone speaker too, which plays almost nothing under ~600 Hz. The steps' path
+  // (behind a wall: -12 dB and nothing over 650 Hz; far: the inverse fall-off) left a line 25–30 dB under the step-near
+  // level, i.e. silent on a phone. This sibling follows the voice's place and walls with a gentler rule
+  // (CFG.barks.speech): never louder than the voice right next to you (what tests/barks-mic.test.mjs checks with the
+  // microphone), at most ~16 dB under it anywhere.
+  speech() {
+    if (!this.ok || !this.panner) return this;
+    if (!this.sib) {
+      const S = CFG.barks.speech;
+      this.sib = new Voice3D(this.base, true);
+      const p = this.sib.panner;
+      p.distanceModel = 'linear'; p.refDistance = S.ref; p.maxDistance = S.max; p.rolloffFactor = S.rolloff;
+      this.sib.occLp = S.occLp; this.sib.occK = S.occK;
+      const q = this.panner;
+      if (q.positionX) this.sib.setPos(q.positionX.value, q.positionY.value, q.positionZ.value);
+      this.sib.setOccluded(this.occluded);
+    }
+    return this.sib;
+  }
+  dispose() { if (this.ok) { this.out.disconnect(); if (this.sib) this.sib.dispose(); } }
 }
 
 // One-shot positional sound: creates a temporary voice, calls build(voice.input, t), frees it later.
@@ -286,7 +317,51 @@ export function playStep(voice, loud = 1) {
   playSample(ctx, voice.input, 'step', { gain: loud });
 }
 
-// Patrol voice: "Hm?" when curious, "Hey!" when it spots you.
+// A voiced line (PR 2; systems/voices.js decides which): the file `file` (voiceList.js voiceFile) through `voice` (the
+// guard's own Voice3D: from its place, muffled behind a wall, like its steps), or with voice = null «in the earpiece»
+// (Zoya): not positional, band-passed like a radio. Returns { dur, stop(fade s) } or null (not loaded / no sound yet).
+// a voiced line is being said (and a short tail): the microphone keeps a wider margin over the game for it
+// (audio/mic.js whisperEff: CFG.mic.maskVoiceLine), since a voice in the speaker is the sound most like yours
+let voiceUntil = 0;
+export const voiceTalking = () => !!ctx && ctx.currentTime < voiceUntil;
+export function playVoiceLine(voice, file, gain, radio) {
+  const b = voiceBuffer(file);
+  if (!b || !ready() || (voice && !voice.ok)) {
+    // a subtitle with no sound: counted for the debug report (why: no file / the audio not running)
+    sampleState.voiceSilent++; sampleState.voiceSilentWhy = !b ? `no file ${file}` : !ready() ? `audio ${ctx ? ctx.state : 'none'}` : 'no voice';
+    return null;
+  }
+  const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = b; g.gain.value = gain;
+  let tmp = null, dst;
+  if (voice) {
+    const sp = voice.speech();
+    dst = sp.input;
+    sampleState.lastVoiceAt = { occluded: !!sp.occluded, k: +(sp.occluded ? sp.base * (sp.occK || 0.25) : sp.base).toFixed(2) };
+  } else {
+    tmp = new Voice3D(1, false);
+    const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = radio ? radio.low : 20;
+    lp.type = 'lowpass'; lp.frequency.value = radio ? radio.high : 20000;
+    hp.connect(lp).connect(tmp.input);
+    dst = hp;
+  }
+  s.connect(g).connect(dst);
+  s.onended = () => { try { g.disconnect(); } catch { /* gone */ } if (tmp) tmp.dispose(); };
+  s.start(t);
+  sampleState.voiced++; sampleState.lastVoice = file;
+  voiceUntil = Math.max(voiceUntil, t + b.duration + CFG.mic.maskVoiceTail);
+  return {
+    dur: b.duration,
+    stop(fade = 0.08) {
+      const n = ctx.currentTime;
+      voiceUntil = Math.min(voiceUntil, n + fade + CFG.mic.maskVoiceTail);
+      try { g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + fade); s.stop(n + fade + 0.02); } catch { /* ended */ }
+    },
+  };
+}
+
+// Patrol voice: "Hm?" when curious, "Hey!" when it spots you (a guard with no voice pack yet: voiceList.js).
 export function playGrunt(voice, kind) {
   if (!ready() || !voice.ok) return;
   const t = ctx.currentTime;
@@ -402,24 +477,6 @@ export function playRing(voice) {
     const s = t + r + k * 0.05;
     tone(voice.input, s, 'square', k % 2 ? 480 : 440, k % 2 ? 480 : 440, 0.045, 0.05);
   }
-}
-// Talking on the phone: a short burst of vowel-like babble.
-export function playMurmur(voice) {
-  if (!ready() || !voice.ok) return;
-  const t = ctx.currentTime;
-  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 1.5;
-  bp.connect(voice.input);
-  for (let k = 0; k < 4 + Math.floor(Math.random() * 3); k++) {
-    const f = 110 + Math.random() * 40, s = t + k * 0.18 + Math.random() * 0.05;
-    tone(bp, s, 'sawtooth', f, f * (0.9 + Math.random() * 0.2), 0.14, 0.25, 0.02);
-  }
-}
-export function playYawn(voice) {
-  if (!ready() || !voice.ok) return;
-  const t = ctx.currentTime;
-  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 600; bp.Q.value = 1.2;
-  bp.connect(voice.input);
-  tone(bp, t, 'sawtooth', 220, 110, 1.6, 0.35, 0.3);
 }
 // Radio: squelch, a garbled call, squelch.
 export function playRadio(voice) {

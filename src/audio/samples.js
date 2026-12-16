@@ -4,18 +4,23 @@
 // sounds are still on the way. They ship in the itch.io zip and the service worker's offline list, like the modules.
 // There is no synthesised stand-in (the owner's decision, 2026-12-13): a file that cannot be loaded after a few tries
 // stays silent, and the player is told (systems/startScreen.js) and the debug report counts it.
+//
+// The voiced lines (./voiceList.js, PR 2) load the same way, the pack of the voice's language only (./voiceLang.js); a
+// change of that language in the settings loads the other pack (the start button waits for it again).
 import { SFX, SFX_DIR } from './sfxList.js';
+import { VOICE_DIR, voiceFiles, SMALL, smallFile } from './voiceList.js';
+import { voiceLang } from './voiceLang.js';
 import { VERSION } from '../version.js';
 
 const TRIES = 3;
 const bufs = new Map();   // name -> [{ b: AudioBuffer, k: its file's number (1..) }], in the order they arrived
 const last = new Map();   // name -> the variant played last
 // what happened (the debug report, the tests): idle | loading | ready | partial (some files failed)
-export const sampleState = { state: 'idle', files: 0, loaded: 0, bytes: 0, ms: 0, failed: [], retries: 0, played: 0, missed: 0, last: '' };
+export const sampleState = { state: 'idle', files: 0, loaded: 0, bytes: 0, ms: 0, failed: [], retries: 0, played: 0, missed: 0, last: '', voiced: 0, lastVoice: '', voiceSilent: 0, voiceSilentWhy: '', lastVoiceAt: null };
 
 // the file's address: relative to the page (index.html is at the game's root: the site, a preview, itch.io's folder), with
 // the version as the modules have it (the service worker keeps ?v= files cache-first; a new version is a new address)
-export const sampleUrl = (f) => new URL(SFX_DIR + f, document.baseURI).href + (VERSION === 'dev' ? '' : `?v=${VERSION}`);
+export const sampleUrl = (f, dir = SFX_DIR) => new URL(dir + f, document.baseURI).href + (VERSION === 'dev' ? '' : `?v=${VERSION}`);
 
 let decoder = null;
 function decode(data) {
@@ -28,10 +33,10 @@ function decode(data) {
   return new Promise((ok, no) => { const p = decoder.decodeAudioData(data, ok, no); if (p && p.then) p.then(ok, no); });
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function one(f) {
+async function one(f, dir) {
   for (let i = 0; ; i++) {
     try {
-      const r = await fetch(sampleUrl(f));
+      const r = await fetch(sampleUrl(f, dir));
       if (!r.ok) throw new Error(`${r.status}`);
       const data = await r.arrayBuffer();
       sampleState.bytes += data.byteLength;
@@ -45,26 +50,52 @@ async function one(f) {
 }
 
 let loading = null;
-// all the sounds; resolves (never rejects) with sampleState once every file is in or has failed TRIES times
+const voiceBufs = new Map();   // 'uk/petrovych-hears-2.mp3' -> AudioBuffer
+const voiceLoads = new Map();  // lang -> its pack's promise
+// whose voices this page needs (systems/world.js: the house's guards and Zoya; a house is one page — the other one is a
+// reload): only their files are loaded. null: every pack (before the level is known, the tests).
+let speakers = null;
+export function setVoiceSpeakers(list) { speakers = list ? [...new Set(list)].sort() : null; }
+const wantWho = (f) => !speakers || speakers.some((w) => f.includes(`/${w}-`));
+function loadVoicePack(lang) {
+  const key = `${lang}:${speakers ? speakers.join(',') : '*'}`;
+  if (voiceLoads.has(key)) return voiceLoads.get(key);
+  const small = Object.entries(SMALL).flatMap(([who, x]) => Object.keys(x.roles).map((r) => smallFile(who, r)));
+  const jobs = [...voiceFiles(lang), ...small].filter((f) => wantWho(f) && !voiceBufs.has(f)).map((f) => {
+    sampleState.files++;
+    return one(f, VOICE_DIR).then((b) => { voiceBufs.set(f, b); sampleState.loaded++; }, (e) => { sampleState.failed.push(`${f}: ${e && e.message || e}`); });
+  });
+  const p = Promise.all(jobs);
+  voiceLoads.set(key, p);
+  return p;
+}
+// all the sounds and the voice pack of the voice's language; resolves (never rejects) with sampleState once every file
+// is in or has failed TRIES times. Asked again after the voice's language changed: the new pack too.
 export function loadSamples() {
-  if (loading) return loading;
-  const t0 = performance.now(), jobs = [];
+  const lang = voiceLang();
+  if (loading && voiceLoads.has(`${lang}:${speakers ? speakers.join(',') : '*'}`)) return loading;
+  const t0 = performance.now(), jobs = [loading || Promise.resolve()];
   sampleState.state = 'loading';
-  for (const [name, def] of Object.entries(SFX)) {
-    const list = [];
-    bufs.set(name, list);
-    def.files.forEach((f, k) => {
-      sampleState.files++;
-      jobs.push(one(f).then((b) => { list.push({ b, k: k + 1 }); sampleState.loaded++; }, (e) => { sampleState.failed.push(`${f}: ${e && e.message || e}`); }));
-    });
+  if (!loading) {
+    for (const [name, def] of Object.entries(SFX)) {
+      const list = [];
+      bufs.set(name, list);
+      def.files.forEach((f, k) => {
+        sampleState.files++;
+        jobs.push(one(f).then((b) => { list.push({ b, k: k + 1 }); sampleState.loaded++; }, (e) => { sampleState.failed.push(`${f}: ${e && e.message || e}`); }));
+      });
+    }
   }
+  jobs.push(loadVoicePack(lang));
   loading = Promise.all(jobs).then(() => {
-    sampleState.ms = Math.round(performance.now() - t0);
+    sampleState.ms += Math.round(performance.now() - t0);
     sampleState.state = sampleState.failed.length ? 'partial' : 'ready';
     return sampleState;
   });
   return loading;
 }
+// a voiced line's buffer (null: not loaded); `file` as voiceList.js voiceFile() names it
+export const voiceBuffer = (file) => voiceBufs.get(file) || null;
 export const samplesLoaded = () => sampleState.state === 'ready' || sampleState.state === 'partial';
 
 // Play one variant of `name` into `dst` (a node of context `c`): gain x the list's gain, a small random pitch and

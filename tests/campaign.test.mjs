@@ -231,6 +231,9 @@ const STARS8 = { rehearsal: { medium: 1 }, first: { medium: 3 }, chest: { medium
 const cards = (page) => page.evaluate(() => [...document.querySelectorAll('#levelpick .lv-card')].map((b) => ({ id: b.dataset.level, n: b.querySelector('.lv-n').textContent, off: b.disabled, on: b.classList.contains('on') })));
 test('«Грати» (T1): a new player — level 0 on the dacha, «Грати» on; every level 0–9 in the ladder order, the closed ones 🔒 and not pressable', async () => {
   const { ctx, page, errors } = await camp();
+  // «Грати» stays off («Заводимо фургон…») until the sounds and the voice pack are in (PR 1: no round without its
+  // sounds); on a slow runner that is after window.__game — read the button once it is ready
+  await page.waitForSelector('#start[data-ready]', { state: 'attached' });
   const c = await cards(page);
   assert.deepEqual(c.map((x) => x.id), ['rehearsal', 'first', 'chest', 'quiet', 'wardrobe', 'clock', 'm8', 'm10', 'm9', 'm12']);
   assert.deepEqual(c.filter((x) => !x.off).map((x) => x.id), ['rehearsal'], 'only level 0 is open');

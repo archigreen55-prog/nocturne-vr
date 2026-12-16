@@ -454,7 +454,7 @@ function guestEvent(m) {
     case 'shoutHeard': if (G.scream) G.scream.markHeard(+m.t || 0, typeof m.g === 'string' && m.g ? m.g.slice(0, 30) : true); break;   // 22.11 §4: a guard came to this device's shout — its replay is «the one with the guard» (the clip itself never leaves the device)
     case 'climbNo': climbDenied(m.why); break;
     case 'lowerNo': flash(S.campaign2.window.hostNo, 2.5, '#ffb347'); break;
-    case 'say': { const g = G.guards[m.g]; if (g) g.env.say(m.text, true); break; }
+    case 'say': { const g = G.guards[m.g]; if (g) g.env.say(String(m.text || '').slice(0, 200), true, typeof m.key === 'string' ? m.key.slice(0, 60) : undefined); break; }   // PR 2: a voiced line's key
     case 'wecho': storyNetEcho(m, m.who === N.pid); break;   // W7: Шепотун's echo (yours: its card)
     case 'gsnd': { const g = G.guards[m.g]; if (g) g.env.sound(m.kind, m.x, m.z, m.o || {}); break; }
     case 'caught':

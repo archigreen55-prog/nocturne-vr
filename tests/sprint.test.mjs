@@ -153,7 +153,8 @@ test('the guard and running: medium — at once «?», «Хто там біга�
   assert.equal(r.stepsToAlarm, 8, `heard running steps to full alarm: ${r.stepsToAlarm}`);
   // the line it says
   const said = await page.evaluate(() => { const g = window.__game, P = g.patrol; P.state = 'task'; P.runLineT = 0; g.alert.reset(); let s = null; const say = P.env.say; P.env.say = (t) => { s = t; say(t); }; g.noise.emit(P.x + 3, P.z, 12, 'run'); P.env.say = say; return s; });
-  assert.equal(said, 'Хто там бігає?!');
+  // PR 2: a voiced guard says its recorded line for steps («Миші так не тупають.»); unvoiced, the written «Хто там бігає?!»
+  assert.ok(['Хто там бігає?!', 'Миші так не тупають.'].includes(said), said);
   // easy: like any noise (react, then a slow look); the wrist says it hears running
   const easy = await page.evaluate(() => {
     const g = window.__game, P = g.patrol;
