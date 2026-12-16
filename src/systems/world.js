@@ -163,6 +163,7 @@ export const world = {
     const mic = G.mic = new Mic();
     const scream = G.scream = new ScreamRecorder(mic);
     scream.onEnded = () => { G.boardDirty = true; };
+    scream.onCleanPlay = () => { G.boardDirty = true; };   // «Послухати» pressed while the clip was being cleaned: it plays now
     G.breath = new Breath();
     const siren = G.siren = new Siren();
     const round = G.round = new Round({

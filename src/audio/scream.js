@@ -14,10 +14,13 @@
 // The game's own sound (plan 2026-12-13 scream-echo): in 'worklet' and 'script' mode the tap gets two
 // channels from one ChannelMerger — the microphone and the game's bus (`master`) — so a second ring
 // keeps what the speaker played, on the same clock, CFG.scream.busLead s longer. The clip that stays on
-// the board is compared with it once the round is over (process(): screamEcho.js); the report shows the
-// numbers. 'recorder' mode has no bus ring (its samples come later, decoded).
+// the board is cleaned of the game once the round is over (process(): screamEcho.js clean(), in a Web
+// Worker when there is one, so no frame waits for it): the filter learns from CFG.scream.learn s of the
+// microphone ending with the clip and the bus over them; then those and the raw clip are dropped and only
+// the cleaned clip stays. The report shows the numbers. 'recorder' mode has no bus ring (its samples come
+// later, decoded): its clip stays as recorded.
 import { audioContext, tapBus } from './audio.js';
-import { analyse } from './screamEcho.js';
+import { clean } from './screamEcho.js';
 import { VERSION } from '../version.js';
 import { CFG } from '../config/index.js';
 import { S } from '../i18n/index.js';
@@ -244,9 +247,9 @@ export class ScreamRecorder {
     const now = this.now();
     if (now < p.at) return;
     const len = CFG.scream.before + CFG.scream.after;
-    const keep = (samples, bus = null) => {
+    const keep = (samples, bus = null, learn = null) => {
       if (samples && samples.length) {
-        const clip = { samples, bus, t: p.t, db: clipLoudness(samples, this.rate || audioContext().sampleRate), heard: p.heard, echo: null };
+        const clip = { samples, bus, learn, t: p.t, db: clipLoudness(samples, this.rate || audioContext().sampleRate), heard: p.heard, echo: null };
         const entry = { t: clip.t, db: +clip.db.toFixed(1), heard: !!clip.heard, kept: false };
         this.log.push(entry);
         if (!this.best || betterClip(clip, this.best)) { this.best = clip; for (const e of this.log) e.kept = false; entry.kept = true; }
@@ -261,7 +264,11 @@ export class ScreamRecorder {
     const n = Math.min(this.filled, Math.floor(this.rate * len));
     const out = new Float32Array(n), r = this.ring, N = r.length;
     for (let i = 0; i < n; i++) out[i] = r[(this.w - n + i + N) % N];
-    keep(out, this.cutBus(n));
+    // the filter's learning span: the microphone over CFG.scream.learn s ending with the clip
+    const nl = this.bus ? Math.max(n, Math.min(this.filled, Math.floor(this.rate * CFG.scream.learn))) : 0;
+    let learn = null;
+    if (nl > n) { learn = new Float32Array(nl); for (let i = 0; i < nl; i++) learn[i] = r[(this.w - nl + i + N) % N]; }
+    keep(out, this.cutBus(nl || n), learn);
   }
 
   // the bus over the clip's n samples and busLead s before them (null: no bus ring; a part not
@@ -274,18 +281,37 @@ export class ScreamRecorder {
     return out;
   }
 
-  // Once the round is over (and before the clip is played): the kept clip against the game's bus.
-  // Only this one clip, once; the bus copy is dropped after it.
+  // Once the round is over (and before the clip is played): the kept clip without the game in it.
+  // Only this one clip, once. Resolves with the report's numbers; meanwhile `cleaning` is set and
+  // play() waits for it. The learning span and the bus are dropped either way.
   process() {
     const c = this.best;
-    if (!c || c.echo) return c ? c.echo : null;
-    if (!c.bus) { c.echo = { none: this.mode === 'recorder' ? 'recorder' : 'no bus' }; return c.echo; }
-    try {
-      c.echo = analyse(c.samples, c.bus, this.rate || audioContext().sampleRate);
-      c.echo.game = c.echo.sure >= CFG.scream.sure;   // the game's sound is in the clip
-    } catch (e) { console.warn('scream echo', e); c.echo = { none: String(e && e.message || e) }; }
-    c.bus = null;
-    return c.echo;
+    if (!c) return Promise.resolve(null);
+    if (c.echo) return Promise.resolve(c.echo);
+    if (c.job) return c.job;
+    if (!c.bus) {
+      c.echo = { none: this.mode === 'recorder' ? 'recorder' : 'no bus' };
+      c.learn = null;
+      return Promise.resolve(c.echo);
+    }
+    const rate = this.rate || audioContext().sampleRate, mic = c.learn || c.samples, bus = c.bus, clipLen = c.samples.length;
+    c.learn = null; c.bus = null;
+    this.cleaning = true;
+    const t0 = performance.now();
+    c.job = runClean(mic, bus, rate, clipLen).then((r) => {
+      r.info.wall = +(performance.now() - t0).toFixed(1);
+      r.info.where = r.where;
+      if (this.best === c) {
+        if (r.out !== null) c.samples = r.out;   // the raw clip goes; only the cleaned one stays
+        c.echo = r.info;
+      }
+      return r.info;
+    }, (e) => { console.warn('scream echo', e); c.echo = { none: String(e && e.message || e) }; return c.echo; })
+      .finally(() => {
+        c.job = null; this.cleaning = false;
+        if (this.playWhenClean && this.best === c) { this.playWhenClean = false; if (this.play() && this.onCleanPlay) this.onCleanPlay(); }
+      });
+    return c.job;
   }
 
   // For the report: this round's clips and their loudness
@@ -294,7 +320,7 @@ export class ScreamRecorder {
   // Plays the kept clip; returns its length in s (0 if there is none).
   play() {
     if (!this.best || this.playing) return 0;
-    this.process();
+    if (!this.best.echo) { this.playWhenClean = true; this.process(); return 0; }   // it plays once it is clean
     const ctx = audioContext();
     const buf = ctx.createBuffer(1, this.best.samples.length, this.rate || ctx.sampleRate);
     buf.copyToChannel(this.best.samples, 0);
@@ -314,6 +340,33 @@ export class ScreamRecorder {
 
   clear() {
     if (this.playing) { try { this.playing.stop(); } catch { /* already stopped */ } this.playing = null; }
-    this.best = null; this.pending = null; this.queue = []; this.log = []; this.count = 0;
+    this.best = null; this.pending = null; this.queue = []; this.log = []; this.count = 0; this.playWhenClean = false;
   }
+}
+
+// ---- the cleaning, off the main thread when possible ----
+// out: the cleaned clip, or null when it stays as it was (no echo, headphones)
+let worker = null, workerBroken = false, jobId = 0;
+const waiting = new Map();
+function getWorker() {
+  if (worker || workerBroken || typeof Worker === 'undefined' || new URLSearchParams(location.search).get('echo') === 'main') return worker;
+  try {
+    worker = new Worker(new URL(`./screamEcho.worker.js?v=${VERSION}`, import.meta.url), { type: 'module' });
+    worker.onmessage = (e) => { const w = waiting.get(e.data.id); if (w) { waiting.delete(e.data.id); w.res(e.data); } };
+    worker.onerror = (e) => { console.warn('scream echo worker', e.message || e); workerBroken = true; worker = null; for (const w of waiting.values()) w.fallback(); waiting.clear(); };
+  } catch (e) { console.warn('scream echo worker', e); workerBroken = true; worker = null; }
+  return worker;
+}
+function onMain(mic, bus, rate, clipLen) {
+  const r = clean(mic, bus, rate, { clipLen, sure: CFG.scream.sure });
+  return { out: r.info.done === 'cleaned' ? r.out : null, info: r.info, where: 'main' };
+}
+function runClean(mic, bus, rate, clipLen) {
+  const w = getWorker();
+  if (!w) return new Promise((res) => setTimeout(() => res(onMain(mic, bus, rate, clipLen)), 0));
+  return new Promise((res) => {
+    const id = ++jobId, copy = { mic: mic.slice(), bus: bus.slice() };   // kept until the worker answers (or fails)
+    waiting.set(id, { res: (d) => res({ out: d.out, info: d.info, where: 'worker' }), fallback: () => res(onMain(copy.mic, copy.bus, rate, clipLen)) });
+    w.postMessage({ id, mic, bus, rate, clipLen, sure: CFG.scream.sure }, [mic.buffer, bus.buffer]);
+  });
 }
