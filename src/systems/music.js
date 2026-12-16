@@ -107,8 +107,9 @@ export const music = {
     saveSetting('musicVol', st.vol);
     refreshUi();
   },
-  frame(dt) {
-    st.t += dt;
+  frame() {
+    // the holds are real seconds, like the music itself (a frame's dt is capped: on a slow device game time runs slow)
+    st.t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
     const r = G.round, ph = r ? r.phase : '';
     if (ph !== st.phase) {
       if (ph === 'ready') st.rule = { ...st.rule, off: false };   // a new round: the rule is asked again

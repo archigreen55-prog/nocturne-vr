@@ -73,6 +73,7 @@ test('music in a round: sneak at the start; a guard\'s doubt brings tension in o
       const click = Math.abs(d[roll] - d[at - 1]) / (steps[Math.floor(steps.length * 0.99)] + 1e-9);
       out.joins[k] = { secs: +(b.duration).toFixed(3), want: +(L.musicLen(L.MUSIC[k]) + 2 * L.MUSIC_ROLL).toFixed(3), before: +corr(0, len, roll - 200).toFixed(4), after: +corr(roll + len, roll, roll - 200).toFixed(4), click: +click.toFixed(2) };
     }
+    await until(() => M.state().base !== 'none');   // the first frames with the audio running (a slow machine: later)
     out.start = M.state().base;
     out.startDb = await level(1500);
     // a doubt: tension comes in at sneak's next bar line
@@ -105,6 +106,7 @@ test('music in a round: sneak at the start; a guard\'s doubt brings tension in o
     const t0 = performance.now();
     await until(() => M.state().base === 'sneak', 9000);
     out.backAfter = +((performance.now() - t0) / 1000).toFixed(1);
+    out.backWhy = { phase: g.round.phase, states: g.guards.map((q) => q.state) };
     out.backLog = M.state().log.map((x) => x[1]).slice(-2);
     // caught
     g.round.finish('caught');
