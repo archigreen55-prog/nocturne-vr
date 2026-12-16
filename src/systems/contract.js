@@ -173,6 +173,7 @@ export const contract = {
       G.resultT += dt;
       if (!board.floating && G.resultT > 0.2) { board.placeInFront(player.head, player.yaw); G.boardDirty = true; }
       if (summary && G.playingDesktop && !summary.isOpen && G.resultT > 0.4 && G.verdict) { summary.show(summaryState()); board.mesh.visible = false; }   // phone: the result is a screen of its own
+      if (G.resultT > 0.6 && !scream.pending && !scream.busy && scream.best && !scream.best.echo) scream.process();   // the round is over: the kept clip against the game's bus (scream.js)
       if (!G.autoPlayed && G.resultT > 1.2 && !scream.pending && !scream.busy) {
         G.autoPlayed = true;
         if (scream.best && scream.play()) G.boardDirty = true;

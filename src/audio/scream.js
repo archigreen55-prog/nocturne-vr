@@ -10,7 +10,14 @@
 //   'script'   ScriptProcessor tap (older, main thread)      -> ring buffer of raw samples
 //   'recorder' MediaRecorder in 2 s segments (last 3 kept)  -> decoded and cut when needed
 // ?rec=script / ?rec=recorder in the address forces a mode (for testing).
-import { audioContext } from './audio.js';
+//
+// The game's own sound (plan 2026-12-13 scream-echo): in 'worklet' and 'script' mode the tap gets two
+// channels from one ChannelMerger — the microphone and the game's bus (`master`) — so a second ring
+// keeps what the speaker played, on the same clock, CFG.scream.busLead s longer. The clip that stays on
+// the board is compared with it once the round is over (process(): screamEcho.js); the report shows the
+// numbers. 'recorder' mode has no bus ring (its samples come later, decoded).
+import { audioContext, tapBus } from './audio.js';
+import { analyse } from './screamEcho.js';
 import { VERSION } from '../version.js';
 import { CFG } from '../config/index.js';
 import { S } from '../i18n/index.js';
@@ -44,6 +51,7 @@ export class ScreamRecorder {
     this.ready = false;
     this.mode = '';          // worklet | script | recorder | none ('' = not started)
     this.ring = null;
+    this.bus = null;         // the game's bus, same write index, CFG.scream.busLead s longer
     this.w = 0;              // write index
     this.filled = 0;
     this.pending = null;     // { at (ctx time), t (round time), heard }
@@ -65,6 +73,8 @@ export class ScreamRecorder {
     const ctx = audioContext();
     this.rate = ctx.sampleRate;
     this.ring = new Float32Array(Math.ceil(this.rate * CFG.scream.buffer));
+    this.bus = new Float32Array(Math.ceil(this.rate * (CFG.scream.buffer + CFG.scream.busLead)));
+    this.bw = 0; this.busFilled = 0;
     this.sink = ctx.createGain();
     this.sink.gain.value = 0;                 // keeps the taps running; nothing reaches the speakers
     this.sink.connect(ctx.destination);
@@ -73,9 +83,10 @@ export class ScreamRecorder {
     for (const m of order) {
       try {
         if (m === 'recorder') { if (await this.startRecorder()) { this.mode = m; break; } continue; }
-        const node = m === 'worklet' ? await this.tapWorklet(ctx) : this.tapScript(ctx);
-        if (await this.flowing()) { this.mode = m; this.node = node; break; }
-        this.mic.source.disconnect(node); node.disconnect();
+        const mix = this.merger(ctx);
+        const node = m === 'worklet' ? await this.tapWorklet(ctx, mix) : this.tapScript(ctx, mix);
+        if (await this.flowing()) { this.mode = m; this.node = node; this.mix = mix; break; }
+        mix.disconnect(); node.disconnect(); this.mic.source.disconnect(mix); this.busIn.disconnect();
       } catch (e) { console.warn('scream recorder', m, e); }
     }
     if (this.mode === 'starting') this.mode = 'none';
@@ -84,19 +95,33 @@ export class ScreamRecorder {
     return this.mode;
   }
 
-  async tapWorklet(ctx) {
+  // channel 0: the microphone; channel 1: the game's bus (mono)
+  merger(ctx) {
+    const mix = ctx.createChannelMerger(2);
+    this.mic.source.connect(mix, 0, 0);
+    if (!this.busIn) {
+      this.busIn = ctx.createGain();
+      this.busIn.channelCount = 1; this.busIn.channelCountMode = 'explicit'; this.busIn.channelInterpretation = 'speakers';
+      tapBus(this.busIn);
+    }
+    this.busIn.connect(mix, 0, 1);
+    return mix;
+  }
+
+  async tapWorklet(ctx, mix) {
     await ctx.audioWorklet.addModule(new URL(`./ringTap.worklet.js?v=${VERSION}`, import.meta.url));
-    const node = new AudioWorkletNode(ctx, 'ring-tap');
-    node.port.onmessage = (e) => this.push(e.data);
-    this.mic.source.connect(node);
+    const node = new AudioWorkletNode(ctx, 'ring-tap', { channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete' });
+    node.port.onmessage = (e) => this.push(e.data.m, e.data.b);
+    mix.connect(node);
     node.connect(this.sink);
     return node;
   }
 
-  tapScript(ctx) {
-    const node = ctx.createScriptProcessor(2048, 1, 1);
-    node.onaudioprocess = (e) => this.push(e.inputBuffer.getChannelData(0));
-    this.mic.source.connect(node);
+  tapScript(ctx, mix) {
+    const node = ctx.createScriptProcessor(2048, 2, 1);
+    node.channelCountMode = 'explicit'; node.channelInterpretation = 'discrete';
+    node.onaudioprocess = (e) => this.push(e.inputBuffer.getChannelData(0), e.inputBuffer.getChannelData(1));
+    mix.connect(node);
     node.connect(this.sink);
     return node;
   }
@@ -117,14 +142,21 @@ export class ScreamRecorder {
 
   // The microphone stream was replaced (after a call, a device change): tap the new source.
   retap(src) {
-    if (this.node && (this.mode === 'worklet' || this.mode === 'script')) { try { src.connect(this.node); } catch (e) { console.warn('scream retap', e); } }
+    if (this.mix && (this.mode === 'worklet' || this.mode === 'script')) { try { src.connect(this.mix, 0, 0); } catch (e) { console.warn('scream retap', e); } }
     // 'recorder' picks up mic.stream by itself with its next 2 s segment
   }
 
-  push(block) {
+  // bus: the game's bus over the same callback (missing = nothing played / no bus ring)
+  push(block, bus) {
     const r = this.ring, n = r.length;
     for (let i = 0; i < block.length; i++) { r[this.w] = block[i]; this.w = (this.w + 1) % n; }
     this.filled = Math.min(n, this.filled + block.length);
+    const B = this.bus;
+    if (B) {
+      const nb = B.length;
+      for (let i = 0; i < block.length; i++) { B[this.bw] = bus ? bus[i] : 0; this.bw = (this.bw + 1) % nb; }
+      this.busFilled = Math.min(nb, this.busFilled + block.length);
+    }
   }
 
   // ---- MediaRecorder fallback: consecutive 2 s files, each decodable on its own ----
@@ -212,9 +244,9 @@ export class ScreamRecorder {
     const now = this.now();
     if (now < p.at) return;
     const len = CFG.scream.before + CFG.scream.after;
-    const keep = (samples) => {
+    const keep = (samples, bus = null) => {
       if (samples && samples.length) {
-        const clip = { samples, t: p.t, db: clipLoudness(samples, this.rate || audioContext().sampleRate), heard: p.heard };
+        const clip = { samples, bus, t: p.t, db: clipLoudness(samples, this.rate || audioContext().sampleRate), heard: p.heard, echo: null };
         const entry = { t: clip.t, db: +clip.db.toFixed(1), heard: !!clip.heard, kept: false };
         this.log.push(entry);
         if (!this.best || betterClip(clip, this.best)) { this.best = clip; for (const e of this.log) e.kept = false; entry.kept = true; }
@@ -229,15 +261,40 @@ export class ScreamRecorder {
     const n = Math.min(this.filled, Math.floor(this.rate * len));
     const out = new Float32Array(n), r = this.ring, N = r.length;
     for (let i = 0; i < n; i++) out[i] = r[(this.w - n + i + N) % N];
-    keep(out);
+    keep(out, this.cutBus(n));
+  }
+
+  // the bus over the clip's n samples and busLead s before them (null: no bus ring; a part not
+  // written yet is silence, as it was)
+  cutBus(n) {
+    const B = this.bus;
+    if (!B || !this.busFilled) return null;
+    const m = n + Math.round(this.rate * CFG.scream.busLead), out = new Float32Array(m), N = B.length;
+    for (let i = 0; i < m; i++) out[i] = B[(this.bw - m + i + N) % N];
+    return out;
+  }
+
+  // Once the round is over (and before the clip is played): the kept clip against the game's bus.
+  // Only this one clip, once; the bus copy is dropped after it.
+  process() {
+    const c = this.best;
+    if (!c || c.echo) return c ? c.echo : null;
+    if (!c.bus) { c.echo = { none: this.mode === 'recorder' ? 'recorder' : 'no bus' }; return c.echo; }
+    try {
+      c.echo = analyse(c.samples, c.bus, this.rate || audioContext().sampleRate);
+      c.echo.game = c.echo.sure >= CFG.scream.sure;   // the game's sound is in the clip
+    } catch (e) { console.warn('scream echo', e); c.echo = { none: String(e && e.message || e) }; }
+    c.bus = null;
+    return c.echo;
   }
 
   // For the report: this round's clips and their loudness
-  report() { return { mode: this.mode, shouts: this.count, clips: this.log.slice(), keptT: this.best ? this.best.t : null, heardBy: this.best && this.best.heard ? this.best.heard : null }; }
+  report() { return { mode: this.mode, shouts: this.count, clips: this.log.slice(), keptT: this.best ? this.best.t : null, heardBy: this.best && this.best.heard ? this.best.heard : null, echo: this.best ? this.best.echo : null }; }
 
   // Plays the kept clip; returns its length in s (0 if there is none).
   play() {
     if (!this.best || this.playing) return 0;
+    this.process();
     const ctx = audioContext();
     const buf = ctx.createBuffer(1, this.best.samples.length, this.rate || ctx.sampleRate);
     buf.copyToChannel(this.best.samples, 0);
