@@ -58,8 +58,8 @@ test('sounds: loaded at boot, nothing played before a tap, every file decodes; t
   assert.equal(r.before.played, 0, 'nothing played before a tap');
   assert.equal(r.before.state, 'ready', `all sounds in before «Грати» is enabled: ${JSON.stringify(r.before)}`);
   // PR 2: and the voice pack of the voice language (audio/voiceList.js): the dacha's speakers only — Petrovych's 20
-  // lines, Zoya's 4 and Petrovych's 4 short sounds («Гм?», yawn, «Ай!», muttering)
-  assert.equal(r.before.loaded, listed.length + 24 + 4);
+  // lines, Zoya's 4 and Petrovych's 4 short sounds («Гм?», yawn, «Ай!», muttering); and the music's 7 files («Музика» on)
+  assert.equal(r.before.loaded, listed.length + 24 + 4 + 7);
   // the synthesised sounds' levels on the bus, measured the same way before they were removed (2026-12-13)
   const was = { step: -20.2, cash: -23.1, thud: -14.8, thudLow: -24.9, heavy: -13.8, can: -17.2 };
   for (const [k, db] of Object.entries(was)) assert.ok(Math.abs(r[k] - db) <= 1.5, `${k}: ${r[k].toFixed(1)} dB on the bus, the synthesised one was ${db}`);
