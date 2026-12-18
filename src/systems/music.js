@@ -10,8 +10,9 @@
 // The microphone rule (the owner's condition for every new sound): with the microphone on and the game's sound able to
 // reach it (audio/placeSfx.js micRisk = 'speaker'), the music as the microphone hears it (bus level + the measured bleed)
 // is kept CFG.music.underFloor dB under the player's quiet room. Then it lifts the live noise floor by under 1 dB and
-// leaves the whisper / voice boundaries where they were (tests/music.test.mjs measures both). Needs more than
-// CFG.music.maxCut dB off: the music is off for that round. Headphones or no microphone: as set.
+// leaves the whisper / voice boundaries where they were (tests/music.test.mjs measures both). The leak not measured yet:
+// quieter, never silent (CFG.music.minBus). Measured and too high (CFG.music.offBus): off for that round. The settings'
+// row says which («· тихіше через мікрофон» / «· вимкнена: мікрофон чує динамік»). Headphones or no microphone: as set.
 import { G } from './state.js';
 import { CFG } from '../config/index.js';
 import { S } from '../i18n/index.js';
@@ -28,15 +29,22 @@ const st = { on: true, vol: 70, mood: 'off', chaseT: -99, tenseT: -99, t: 0, pha
 // the volume's gain: 70 % = the files as listed (0 dB), 100 % = +6 dB, 10 % = -34 dB
 export const volK = (p) => (p / CFG.music.volume) ** 2;
 
-// the microphone rule now -> { risk, cutDb, off, k }
+// the microphone rule now -> { risk, cutDb, off, k, measured }. The cap is a level on the music bus: the quiet room
+// (floorMin at the lowest) minus underFloor minus the leak. Not measured yet (no «Звуки гри»): a guess, so the music is
+// only made quieter, never below minBus. Measured: at the cap, and off for the round only when the cap is under offBus
+// (the speaker is too near the microphone). Headphones or no microphone: as set.
 export function musicRule(mic, vol = st.vol) {
   const risk = micRisk(mic);
   if (risk !== 'speaker') return { risk, cutDb: 0, off: false, k: 1 };
+  const M = CFG.music, measured = !!(mic.bleedMeasured && !mic.deviceChanged);
   const bleed = Number.isFinite(mic.bleedDb) ? mic.bleedDb : CFG.mic.bleedDefault;
-  const floor = Math.min(mic.own.floor, mic.nf ? mic.nf.db : mic.own.floor);
+  const floor = Math.max(M.floorMin, Math.min(mic.own.floor, mic.nf ? mic.nf.db : mic.own.floor));
   const bus = musicPeakDb() + 20 * Math.log10(Math.max(1e-4, volK(vol)));
-  const cutDb = Math.max(0, bus + bleed - (floor - CFG.music.underFloor));
-  return { risk, cutDb: +cutDb.toFixed(1), off: cutDb > CFG.music.maxCut, k: 10 ** (-cutDb / 20), bleed, floor, bus: +bus.toFixed(1) };
+  let cap = floor - M.underFloor - bleed;
+  const off = measured && cap < M.offBus;
+  if (!measured) cap = Math.max(cap, Math.min(M.minBus, bus));
+  const cutDb = Math.max(0, bus - cap);
+  return { risk, measured, cutDb: +cutDb.toFixed(1), off, k: off ? 0 : 10 ** (-cutDb / 20), bleed: +bleed.toFixed(1), floor: +floor.toFixed(1), bus: +bus.toFixed(1), cap: +cap.toFixed(1) };
 }
 
 function moodNow() {
@@ -61,6 +69,11 @@ function refreshUi() {
   if (typeof document === 'undefined') return;
   const val = document.getElementById('musicval');
   if (val) val.textContent = st.on ? S.music.value(st.vol) : S.music.off;
+  // what the microphone rule does to it, said plainly (a round's rule; the menu between rounds keeps the last one)
+  const why = document.getElementById('musicwhy');
+  if (why) why.textContent = !st.on ? '' : st.rule.off ? S.music.ruleOff : st.rule.cutDb >= 1 ? S.music.ruleQuieter : '';
+  const row = document.getElementById('soundrow');
+  if (row) row.classList.toggle('why', !!(why && why.textContent));
   const dn = document.getElementById('musicdn'), up = document.getElementById('musicup');
   if (dn) dn.disabled = !st.on;
   if (up) up.disabled = st.on && st.vol >= 100;
@@ -117,7 +130,11 @@ export const music = {
       st.phase = ph;
     }
     // the rule, while the round is on (a round it switched off stays off till the next one)
-    if (ph && ph !== 'result') { const off = st.rule.off; st.rule = musicRule(G.mic); if (off) st.rule.off = true; }
+    if (ph && ph !== 'result') {
+      const was = st.rule, off = was.off;
+      st.rule = musicRule(G.mic); if (off) { st.rule.off = true; st.rule.k = 0; }
+      if (st.rule.off !== was.off || (st.rule.cutDb >= 1) !== (was.cutDb >= 1)) refreshUi();
+    }
     const mood = moodNow();
     if (mood !== st.mood) { engine.set(mood); if (engine.base !== 'none' || mood === 'off') st.mood = mood; }
     engine.level(st.rule.off ? 0 : volK(st.vol) * st.rule.k);

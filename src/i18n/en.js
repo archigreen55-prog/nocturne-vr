@@ -886,6 +886,8 @@ export default {
     label: 'Music:',
     value: (p) => `${p}%`,
     off: 'off',
+    ruleQuieter: '· quieter because of the mic',   // the microphone rule made it quieter (a speaker, the microphone on)
+    ruleOff: '· off: the mic hears the speaker',   // the leak («Звуки гри») is too high: off for the round
     street: (on) => `Street: ${on ? 'on' : 'off'}`,
     down: 'quieter',
     up: 'louder',

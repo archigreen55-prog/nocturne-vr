@@ -31,7 +31,7 @@ async function round(C = {}) {
     localStorage.setItem('nocturne.mic', JSON.stringify(cal));
     if (hp) localStorage.setItem('nocturne.headphones', 'true');
     for (const [k, v] of Object.entries(set || {})) localStorage.setItem('nocturne.' + k, JSON.stringify(v));
-  }, { cal: { ...MIC_CAL, bleed: C.bleed ?? -34 }, hp: C.headphones !== false, set: C.set });
+  }, { cal: { ...MIC_CAL, ...(C.floor ? { floor: C.floor } : {}), ...(C.noBleed ? {} : { bleed: C.bleed ?? -34 }) }, hp: C.headphones !== false, set: C.set });
   const fetched = [];
   ctx.on('request', (r) => { if (r.url().includes('/audio/music/')) fetched.push(r.url()); });
   const { page, errors } = await open(ctx, base);
@@ -255,6 +255,59 @@ test('music and the microphone: headphones — the rule leaves the music as set 
   assert.equal(s.rule.risk, 'headphones');
   assert.equal(s.rule.k, 1);
   assert.equal(s.k, 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// Owner 18.12 (Android, «Музика: 100%»): no music at all. The rule switched it off for every round: a phone's noise
+// suppression reads its quiet room at -80…-90 dB, so «7 dB under the room» needed more than 20 dB off — with no leak even
+// measured, and more at a higher volume. Now: not measured = quieter, never silent; off only for a MEASURED leak that
+// is too high, and the settings' row says either.
+const why = (page) => page.evaluate(() => document.getElementById('musicwhy').textContent);
+test('music by default: the microphone on, a phone-quiet room (-85 dB), no «Звуки гри» measured, no headphones, 100 % — the music bus is not silent within the first 5 s of a round, and the row says «тихіше через мікрофон»', async () => {
+  const { ctx, page, errors } = await round({ headphones: false, noBleed: true, floor: -85, room: -85, set: { musicVol: 100 } });
+  await page.evaluate(METER);
+  const r = await page.evaluate(async () => {
+    const SM = await import('./src/audio/samples.js');
+    const t0 = performance.now(); let peak = -200;
+    while (performance.now() - t0 < 5000) { peak = Math.max(peak, window.__musicDb()); await new Promise((x) => setTimeout(x, 40)); }
+    return { peak, loaded: !!SM.musicBuffer('sneak'), st: window.__game.music.state() };
+  });
+  console.log(`    ${JSON.stringify({ peak: +r.peak.toFixed(1), rule: r.st.rule, k: r.st.k, base: r.st.base })}`);
+  assert.ok(r.loaded, 'the music\'s files are loaded');
+  assert.equal(r.st.rule.risk, 'speaker');
+  assert.equal(r.st.rule.measured, false);
+  assert.equal(r.st.rule.off, false, 'not measured: never off');
+  assert.ok(r.peak > -45, `the music bus is heard in the first 5 s (peak ${r.peak.toFixed(1)} dBFS)`);
+  assert.ok(r.st.rule.cutDb >= 1, 'made quieter');
+  assert.equal(await why(page), '· тихіше через мікрофон');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('music and a MEASURED leak that is too high (the speaker right at the microphone, -10 dB): off for the round, the row says «вимкнена: мікрофон чує динамік» (English: «off: the mic hears the speaker»)', async () => {
+  for (const lang of ['uk', 'en']) {
+    const { ctx, page, errors } = await round({ headphones: false, bleed: -10, set: { lang } });
+    await page.evaluate(METER);
+    await page.waitForTimeout(3000);
+    const r = await page.evaluate(() => ({ db: window.__musicDb(), st: window.__game.music.state() }));
+    assert.equal(r.st.rule.measured, true);
+    assert.equal(r.st.rule.off, true);
+    assert.ok(r.db < -80, `silent (${r.db.toFixed(1)})`);
+    assert.equal(await why(page), lang === 'uk' ? '· вимкнена: мікрофон чує динамік' : '· off: the mic hears the speaker');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('music in headphones with a phone-quiet room: as set (k = 1), the row has no note', async () => {
+  const { ctx, page, errors } = await round({ headphones: true, floor: -85, room: -85, set: { musicVol: 100 } });
+  await page.waitForFunction(() => window.__game.music.state().base === 'sneak', null, { timeout: 10000 });
+  const s = await page.evaluate(() => window.__game.music.state());
+  assert.equal(s.rule.risk, 'headphones');
+  assert.equal(s.rule.k, 1, 'the rule takes nothing off');
+  assert.ok(Math.abs(s.k - (100 / 70) ** 2) < 0.01, `100 % as set (${s.k})`);
+  assert.equal(await why(page), '');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

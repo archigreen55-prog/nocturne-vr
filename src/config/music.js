@@ -12,9 +12,13 @@ export const music = {
   endFade: 0.5,          // s: at the round's end, before the «caught» / «win» sting
   duck: -8,              // dB under a voiced line (a guard's bark, Zoya's hint)
   duckIn: 0.12, duckOut: 0.6,   // s
-  // the microphone rule: through a speaker the music, as the microphone hears it, stays underFloor dB under your quiet
-  // room (it then lifts the live noise floor by under 1 dB and leaves the whisper boundary as it is); when that would
-  // take more than maxCut dB off the music, it is off for the round (systems/music.js, tests/music.test.mjs)
+  // the microphone rule (systems/music.js musicRule): through a speaker, the music as the microphone hears it (bus +
+  // the leak) is kept underFloor dB under the player's quiet room; it lifts the live noise floor by under 1 dB then and
+  // leaves the whisper boundary where it was. The rule caps the music's LEVEL on the bus (so a higher volume in the
+  // settings is never what turns it off):
   underFloor: 7,
-  maxCut: 20,
+  floorMin: -70,   // dBFS: a quieter room than this counts as this (a phone's noise suppression reads -80…-90 dB)
+  minBus: -36,     // dBFS on the music bus (its loudest file): with the leak NOT measured yet (a guess), never lower
+  offBus: -46,     // with the leak MEASURED («Звуки гри»): the safe level, and off for the round only when that is under
+                   // this (the speaker right at the microphone); the settings' row says either
 };

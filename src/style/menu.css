@@ -427,6 +427,12 @@ section[data-page="lurkers"] h3 { margin-top: 16px !important; }
 #overlay .set-cols { display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 44px); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
 #overlay .set-row { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; padding: 0 8px 0 10px; border-radius: 10px; background: var(--night); border: 2px solid var(--ink2); font: 700 13px/1.15 system-ui, sans-serif; color: #dfe6f2; margin: 0; }
 #overlay .set-row > span:first-child { min-width: 0; }
+/* the music row's note (the microphone rule: «· тихіше через мікрофон»): a line of its own across the row, under the
+   label and the buttons (systems/music.js sets .why); the row keeps its 44 px, its buttons get a little lower */
+#overlay #soundrow #musicwhy { display: none; flex-basis: 100%; font: 700 10px/1.1 system-ui, sans-serif; color: var(--lamp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#overlay #soundrow.why { flex-wrap: wrap; align-content: center; row-gap: 2px; }
+#overlay #soundrow.why #musicwhy { display: block; }
+#overlay #soundrow.why .adj, #overlay #soundrow.why .st-small { min-height: 24px; padding-top: 0; padding-bottom: 0; }
 #overlay .set-row .set-ctl { display: flex; gap: 6px; }
 #overlay .set-row .seg { width: auto; flex: none; gap: 4px; }
 #overlay .set-row .seg button { min-height: 32px; padding: 2px 8px; font-size: 11px; white-space: nowrap; letter-spacing: 0; }

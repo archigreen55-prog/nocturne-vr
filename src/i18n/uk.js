@@ -893,6 +893,8 @@ export default {
     label: 'Музика:',
     value: (p) => `${p}%`,
     off: 'вимк',
+    ruleQuieter: '· тихіше через мікрофон',   // the microphone rule made it quieter (a speaker, the microphone on)
+    ruleOff: '· вимкнена: мікрофон чує динамік',   // the leak («Звуки гри») is too high: off for the round
     street: (on) => `Вулиця: ${on ? 'увімк' : 'вимк'}`,
     down: 'тихіше',
     up: 'гучніше',
