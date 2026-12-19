@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { newContext, ROOT } from './harness.mjs';
 import { VERSION, browser, open, test, MIC_CAL, micPhone, micOn, base, LAND } from './runner.mjs';
 import { MUSIC, MUSIC_DIR, MUSIC_ROLL, musicFiles, musicLen } from '../src/audio/musicList.js';
+const S_LATER = 'Пізніше';   // the microphone's first offer (uk.js)
 
 test('music: every file is there with a licence row, in the worker\'s list; make-music --check; loops are whole bars and tension keeps in step with sneak', () => {
   for (const f of musicFiles()) assert.ok(existsSync(join(ROOT, MUSIC_DIR, f)) && statSync(join(ROOT, MUSIC_DIR, f)).size > 5000, f);
@@ -24,9 +25,21 @@ test('music: every file is there with a licence row, in the worker\'s list; make
   assert.match(readFileSync(join(ROOT, 'CREDITS.md'), 'utf8'), /## Music/);
 });
 
+// What really reaches the speakers: every node the page connects to an AudioContext's destination also feeds one
+// analyser (installed before the game's scripts). Not the game's own meters: owner 19.12, «prove it end to end».
+const SPEAKERS = () => {
+  const orig = AudioNode.prototype.connect; const ctxs = [];
+  AudioNode.prototype.connect = function (dst, ...r) {
+    if (dst instanceof AudioDestinationNode) { const c = dst.context; if (!c.__tap) { c.__tap = c.createAnalyser(); c.__tap.fftSize = 2048; ctxs.push(c); } orig.call(this, c.__tap); }
+    return orig.call(this, dst, ...r);
+  };
+  const b = new Float32Array(2048);
+  window.__speakersDb = () => { const c = ctxs[0]; if (!c) return -120; c.__tap.getFloatTimeDomainData(b); let s = 0; for (const x of b) s += x * x; return 10 * Math.log10(s / b.length + 1e-12); };
+};
 // the page, the microphone on (a phone), the round started; opts: headphones (the rule lets the music play as set)
 async function round(C = {}) {
   const ctx = await newContext(browser, micPhone);
+  await ctx.addInitScript(SPEAKERS);
   await ctx.addInitScript(({ cal, hp, set }) => {
     localStorage.setItem('nocturne.mic', JSON.stringify(cal));
     if (hp) localStorage.setItem('nocturne.headphones', 'true');
@@ -324,22 +337,25 @@ async function output10s(page) {
     const A = await import('./src/audio/audio.js'), c = A.audioContext(), mus = c.createAnalyser(); mus.fftSize = 2048; A.musicBus().connect(mus);
     const b = new Float32Array(2048), rms = () => { mus.getFloatTimeDomainData(b); let s = 0; for (const x of b) s += x * x; return 10 * Math.log10(s / b.length + 1e-12); };
     const pw = (l) => 10 * Math.log10(l.reduce((s, x) => s + 10 ** (x / 10), 0) / l.length);
-    const music = [], game = []; const t0 = performance.now();
-    while (performance.now() - t0 < 10000) { music.push(rms()); game.push(A.gameBusDb()); await new Promise((x) => setTimeout(x, 100)); }
+    const music = [], game = [], spk = []; const t0 = performance.now();
+    while (performance.now() - t0 < 10000) { music.push(rms()); game.push(A.gameBusDb()); spk.push(window.__speakersDb()); await new Promise((x) => setTimeout(x, 100)); }
     // a guard's step 2 m away, measured on the shared bus the same way (its loudest moment)
     const v = new A.Voice3D(1, true); A.setListener(0, 1.6, 0, 0); v.setPos(0, 0.1, -2); v.setOccluded(false);
     let step = -120; A.playStep(v, 1); const t1 = performance.now();
     while (performance.now() - t1 < 500) { step = Math.max(step, A.gameBusDb()); await new Promise((x) => setTimeout(x, 10)); }
     v.dispose();
     const st = window.__game.music.state();
-    return { music: +pw(music).toFixed(1), musicMin: +Math.min(...music.slice(10)).toFixed(1), game: +pw(game).toFixed(1), step: +step.toFixed(1), status: st.status, why: document.getElementById('musicwhy').textContent, rule: st.rule, base: st.base };
+    return { speakers: +pw(spk).toFixed(1), music: +pw(music).toFixed(1), musicMin: +Math.min(...music.slice(10)).toFixed(1), game: +pw(game).toFixed(1), step: +step.toFixed(1), status: st.status, why: document.getElementById('musicwhy').textContent, rule: st.rule, base: st.base };
   });
 }
-test('music end to end (owner 19.12): a new player taps «Грати» (no calibration, nothing said about headphones) — 10 s of output: the music bus plays from the first second, it is in the game\'s output, and the row says «· грає»', async () => {
-  const ctx = await newContext(browser, LAND);
+test('music end to end (owner 19.12): a new player through the real menu («Пізніше», «Грати», «Грати»; no calibration, nothing said about headphones) — 10 s of what reaches the speakers: the music is there from the first second, it is most of the output, and the row says «· грає»', async () => {
+  const ctx = await newContext(browser, LAND, { menu: true });
+  await ctx.addInitScript(SPEAKERS);
   const { page, errors } = await open(ctx, base);
+  await page.getByRole('button', { name: S_LATER }).click({ timeout: 5000 }).catch(() => {});   // the microphone's offer, when it shows
+  await page.getByRole('button', { name: 'Грати', exact: true }).first().click();
   await page.waitForSelector('#start[data-ready]', { state: 'attached', timeout: 30000 });
-  await page.tap('#start');
+  await page.locator('#start').click();
   await page.waitForFunction(() => window.__game.playing, null, { timeout: 20000 });
   const r = await output10s(page);
   console.log(`    ${JSON.stringify(r)}`);
@@ -347,12 +363,13 @@ test('music end to end (owner 19.12): a new player taps «Грати» (no calib
   assert.equal(r.why, '· грає');
   assert.ok(r.music > -45, `the music bus over 10 s: ${r.music} dBFS`);
   assert.ok(r.musicMin > -70, `never silent after the first second (lowest ${r.musicMin} dBFS)`);
-  assert.ok(r.game >= r.music - 1, `the music is in the game's output (${r.game} vs ${r.music})`);
+  assert.ok(r.speakers > -45, `the speakers carry it: ${r.speakers} dBFS`);
+  assert.ok(r.speakers >= r.music - 1, `the music is in what the speakers play (${r.speakers} vs ${r.music})`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
-test('music end to end: an Android calibrated as it reads (room -80 dB, «Звуки гри» measured -30 dB, the microphone on, a speaker) — the music plays, quieter, and the row says «· грає тихіше через мікрофон»', async () => {
-  const { ctx, page, errors } = await round({ headphones: false, bleed: -30, floor: -80, room: -80, set: { musicVol: 100 } });
+test('music end to end: an Android calibrated as it reads (noise suppression: room -85 dB, «Звуки гри» measured -30 dB, the microphone on, a speaker, music 100 %) — v.13 switched the music off here (cap -47 < -46); now it plays, quieter, from the speakers, and the row says «· грає тихіше через мікрофон»', async () => {
+  const { ctx, page, errors } = await round({ headphones: false, bleed: -30, floor: -85, room: -85, set: { musicVol: 100 } });
   const r = await output10s(page);
   console.log(`    ${JSON.stringify(r)}`);
   assert.equal(r.rule.measured, true);
@@ -360,6 +377,7 @@ test('music end to end: an Android calibrated as it reads (room -80 dB, «Зву
   assert.equal(r.status, 'quieter');
   assert.equal(r.why, '· грає тихіше через мікрофон');
   assert.ok(r.music > -55, `heard: ${r.music} dBFS on its bus`);
+  assert.ok(r.speakers > -55, `from the speakers: ${r.speakers} dBFS`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
