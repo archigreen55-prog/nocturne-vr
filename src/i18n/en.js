@@ -891,7 +891,6 @@ export default {
       playing: '· playing',
       quieter: '· playing, quieter because of the mic',
       userOff: '· off in the settings',
-      mic: '· off: the mic hears the speaker',
       loading: '· not playing: still loading',
       failed: '· not playing: the files did not load',
       noAudio: '· not playing: sound not on yet — tap the screen',

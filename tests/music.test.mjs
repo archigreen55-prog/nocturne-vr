@@ -214,9 +214,15 @@ const CASES = [
   { bleed: -34, leak: -28, room: -62, note: 'the speaker 6 dB worse than measured' },
   { bleed: -34, leak: -34, room: -50, note: 'a noisy room' },
   { bleed: -34, leak: -34, room: -62, vol: 100, note: 'music at 100 %' },
+  // owner 19.12: the music is never switched off, however big the leak; the microphone then raises its boundaries above
+  // the music in it (as for the guards' voices) — no noise, the floor stays, a shout is heard. A whisper is heard when it
+  // is over the music in the microphone: in a -62 dB room yes; in a phone-quiet room (-85 dB) a whisper 10 dB over the
+  // room is ~27 dB under the music in the microphone, which no rule can tell from it (whisperUnder: not asserted)
+  { bleed: -10, leak: -10, room: -62, vol: 100, big: true, note: 'a big measured leak: the speaker at the microphone, music never off' },
+  { bleed: -10, leak: -10, room: -85, floor: -85, vol: 100, big: true, whisperUnder: true, note: 'the same in a phone-quiet room' },
 ];
 for (const [n, C] of CASES.entries()) {
-  test(`music and the microphone, case ${n + 1}: calibrated leak ${C.bleed} dB, real leak ${C.leak} dB, room ${C.room} dB${C.note ? ` (${C.note})` : ''} — no noise from the music, the floor moves <= 1 dB, the whisper boundary stays, a whisper and a shout are heard`, async () => {
+  test(`music and the microphone, case ${n + 1}: calibrated leak ${C.bleed} dB, real leak ${C.leak} dB, room ${C.room} dB${C.note ? ` (${C.note})` : ''} — ${C.big ? `never off; no noise from the music, the floor moves <= 1 dB, the boundaries rise above the music, ${C.whisperUnder ? 'a shout is heard (a whisper under the music is not)' : 'a whisper and a shout are heard'}` : 'no noise from the music, the floor moves <= 1 dB, the whisper boundary stays, a whisper and a shout are heard'}`, async () => {
     const { ctx, page, errors } = await round({ ...C, headphones: false, set: C.vol ? { musicVol: C.vol } : {} });
     const r = await page.evaluate(async (C) => {
       const g = window.__game, m = g.mic, M = g.music, wait = (ms) => new Promise((x) => setTimeout(x, ms));
@@ -252,11 +258,15 @@ for (const [n, C] of CASES.entries()) {
     if (!r.rule.off) assert.deepEqual(r.moods, ['sneak', 'sneak+t', 'chase', 'sneak'], 'the music went through its moods');
     assert.equal(r.noises, 0, `no voice / whisper / shout noise from the music: ${r.kinds}`);
     assert.ok(Math.abs(r.floorMove) <= 1, `the live floor moves <= 1 dB over 24 s of music (${r.floorMove})`);
-    if (C.leak <= C.bleed) {
+    if (C.big) {
+      assert.equal(r.rule.off, false, 'never off');
+      assert.ok(r.k > 0.1, `the music plays (k ${r.k})`);
+      assert.ok(r.levels.other / (r.levels.quiet + r.levels.other) <= 0.05, `the bar flickers on <= 5 % of the frames (${JSON.stringify(r.levels)})`);
+    } else if (C.leak <= C.bleed) {
       assert.ok(r.maxRaise <= 0.5, `the whisper boundary stays where it was (raised at most ${r.maxRaise.toFixed(2)} dB)`);
       assert.equal(r.levels.other, 0, `the bar stays «тиша» (${JSON.stringify(r.levels)})`);
     } else assert.ok(r.levels.other / (r.levels.quiet + r.levels.other) <= 0.05, `the bar flickers on <= 5 % of the frames (${JSON.stringify(r.levels)})`);
-    assert.ok(r.whisper, 'a whisper is heard with the music on');
+    if (!C.whisperUnder) assert.ok(r.whisper, 'a whisper is heard with the music on');
     assert.ok(r.shout, 'a shout is heard with the music on');
     assert.deepEqual(errors, []);
     await ctx.close();
@@ -276,8 +286,8 @@ test('music and the microphone: headphones — the rule leaves the music as set 
 
 // Owner 18.12 (Android, «Музика: 100%»): no music at all. The rule switched it off for every round: a phone's noise
 // suppression reads its quiet room at -80…-90 dB, so «7 dB under the room» needed more than 20 dB off — with no leak even
-// measured, and more at a higher volume. Now: not measured = quieter, never silent; off only for a MEASURED leak that
-// is too high, and the settings' row says either.
+// measured, and more at a higher volume. Owner 19.12 (v.14, a measured leak over -15 dB: «вимкнена: мікрофон чує
+// динамік»): the rule never switches the music off; it makes it quieter, down to CFG.music.minBus, and the row says so.
 const why = (page) => page.evaluate(() => document.getElementById('musicwhy').textContent);
 test('music by default: the microphone on, a phone-quiet room (-85 dB), no «Звуки гри» measured, no headphones, 100 % — the music bus is not silent within the first 5 s of a round, and the row says «тихіше через мікрофон»', async () => {
   const { ctx, page, errors } = await round({ headphones: false, noBleed: true, floor: -85, room: -85, set: { musicVol: 100 } });
@@ -300,16 +310,25 @@ test('music by default: the microphone on, a phone-quiet room (-85 dB), no «З�
   await ctx.close();
 });
 
-test('music and a MEASURED leak that is too high (the speaker right at the microphone, -10 dB): off for the round, the row says «вимкнена: мікрофон чує динамік» (English: «off: the mic hears the speaker»)', async () => {
+test('music and a MEASURED leak that is very high (the speaker right at the microphone, -10 dB, music 100 %): never off — 10 s of the speakers carry the music; with the guards awake and the player silent, 0 noise events and 0 guard reactions; the row says «тихіше через мікрофон» (English «quieter because of the mic»)', async () => {
   for (const lang of ['uk', 'en']) {
-    const { ctx, page, errors } = await round({ headphones: false, bleed: -10, set: { lang } });
-    await page.evaluate(METER);
-    await page.waitForTimeout(3000);
-    const r = await page.evaluate(() => ({ db: window.__musicDb(), st: window.__game.music.state() }));
-    assert.equal(r.st.rule.measured, true);
-    assert.equal(r.st.rule.off, true);
-    assert.ok(r.db < -80, `silent (${r.db.toFixed(1)})`);
-    assert.equal(await why(page), lang === 'uk' ? '· вимкнена: мікрофон чує динамік' : '· off: the mic hears the speaker');
+    const { ctx, page, errors } = await round({ headphones: false, bleed: -10, leak: -10, room: -62, set: { lang, musicVol: 100 } });
+    await page.evaluate(() => {
+      const g = window.__game; window.__heard = []; window.__states = new Set();
+      g.noise.on((e) => { if (e.source === 'player') window.__heard.push(e.kind); });
+      window.__watch = setInterval(() => { for (const q of g.guards) window.__states.add(q.state); }, 50);
+    });
+    const r = await output10s(page);
+    const w = await page.evaluate(() => ({ heard: window.__heard, states: [...window.__states] }));
+    console.log(`    ${lang}: ${JSON.stringify({ speakers: r.speakers, music: r.music, musicMin: r.musicMin, step: r.step, rule: { cutDb: r.rule.cutDb, off: r.rule.off, cap: r.rule.cap }, status: r.status, ...w })}`);
+    assert.equal(r.rule.measured, true);
+    assert.equal(r.rule.off, false, 'never off');
+    assert.ok(r.speakers > -45, `the speakers carry the music for 10 s: ${r.speakers} dBFS`);
+    assert.ok(r.musicMin > -70, `never silent (lowest ${r.musicMin} dBFS)`);
+    assert.deepEqual(w.heard, [], 'no noise from the player while silent');
+    assert.ok(!w.states.some((x) => ['react', 'glance', 'investigate', 'look', 'hunt', 'chase'].includes(x)), `no guard reaction: ${w.states}`);
+    assert.equal(r.status, 'quieter');
+    assert.equal(await why(page), lang === 'uk' ? '· грає тихіше через мікрофон' : '· playing, quieter because of the mic');
     assert.deepEqual(errors, []);
     await ctx.close();
   }

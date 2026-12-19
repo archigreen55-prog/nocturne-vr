@@ -11,7 +11,8 @@
 // reach it (audio/placeSfx.js micRisk = 'speaker'), the music as the microphone hears it (bus level + the measured bleed)
 // is kept CFG.music.underFloor dB under the player's quiet room. Then it lifts the live noise floor by under 1 dB and
 // leaves the whisper / voice boundaries where they were (tests/music.test.mjs measures both). It only makes the music
-// quieter, never silent (CFG.music.minBus / minBusMeasured); off only for a measured leak over CFG.music.offBleed. The
+// quieter, never lower than CFG.music.minBus, and never switches it off: only the player does (owner 19.12). A leak too
+// big for that floor is handled by the microphone's own protection from the shared bus (audio/mic.js gameInMic). The
 // settings' row says under it whether the music plays now and, if not, why. Headphones or no microphone: as set.
 import { G } from './state.js';
 import { CFG } from '../config/index.js';
@@ -32,9 +33,8 @@ const st = { status: 'roundOnly', statusT: 0, on: true, vol: 70, mood: 'off', ch
 export const volK = (p) => (p / CFG.music.volume) ** 2;
 
 // the microphone rule now -> { risk, cutDb, off, k, measured }. The cap is a level on the music bus: the quiet room
-// (floorMin at the lowest) minus underFloor minus the leak, but never under minBus (guessed) / minBusMeasured (measured):
-// the rule makes the music quieter, it does not silence it. Off only for a measured leak over offBleed. Headphones or
-// no microphone: as set.
+// (floorMin at the lowest) minus underFloor minus the leak, but never under minBus: the rule makes the music quieter,
+// it never silences it (off stays false: kept in the report for older readers). Headphones or no microphone: as set.
 export function musicRule(mic, vol = st.vol) {
   const risk = micRisk(mic);
   if (risk !== 'speaker') return { risk, cutDb: 0, off: false, k: 1 };
@@ -42,18 +42,16 @@ export function musicRule(mic, vol = st.vol) {
   const bleed = Number.isFinite(mic.bleedDb) ? mic.bleedDb : CFG.mic.bleedDefault;
   const floor = Math.max(M.floorMin, Math.min(mic.own.floor, mic.nf ? mic.nf.db : mic.own.floor));
   const bus = musicPeakDb() + 20 * Math.log10(Math.max(1e-4, volK(vol)));
-  const off = measured && bleed > M.offBleed;
-  const cap = Math.max(floor - M.underFloor - bleed, Math.min(measured ? M.minBusMeasured : M.minBus, bus));
+  const cap = Math.max(floor - M.underFloor - bleed, Math.min(M.minBus, bus));
   const cutDb = Math.max(0, bus - cap);
-  return { risk, measured, cutDb: +cutDb.toFixed(1), off, k: off ? 0 : 10 ** (-cutDb / 20), bleed: +bleed.toFixed(1), floor: +floor.toFixed(1), bus: +bus.toFixed(1), cap: +cap.toFixed(1) };
+  return { risk, measured, cutDb: +cutDb.toFixed(1), off: false, k: 10 ** (-cutDb / 20), bleed: +bleed.toFixed(1), floor: +floor.toFixed(1), bus: +bus.toFixed(1), cap: +cap.toFixed(1) };
 }
 
 // Is the music playing now, and if not, why (the settings' row says it, the debug report has it): one of
-// playing | quieter | userOff | mic | loading | failed | noAudio | roundOnly | starting | silent
+// playing | quieter | userOff | loading | failed | noAudio | roundOnly | starting | silent
 let quietSince = 0;
 function statusNow() {
   if (!st.on) return 'userOff';
-  if (st.rule.off) return 'mic';
   const keys = Object.keys(MUSIC);
   if (!keys.every((k) => musicBuffer(k))) return sampleState.failed.some((f) => keys.some((k) => f.startsWith(MUSIC[k].file))) ? 'failed' : 'loading';
   const c = existingAudioContext();
@@ -68,7 +66,7 @@ function statusNow() {
 
 function moodNow() {
   const r = G.round;
-  if (!st.on || !r || G.active === false || r.phase === 'result' || st.rule.off) return 'off';
+  if (!st.on || !r || G.active === false || r.phase === 'result' ) return 'off';
   const t = st.t;
   if (r.phase === 'escape' || (G.guards || []).some((g) => g.state === 'chase')) st.chaseT = t;
   if ((G.guards || []).some((g) => TENSE.has(g.state))) st.tenseT = t;
@@ -144,18 +142,14 @@ export const music = {
     st.t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
     const r = G.round, ph = r ? r.phase : '';
     if (ph !== st.phase) {
-      if (ph === 'ready') st.rule = { ...st.rule, off: false };   // a new round: the rule is asked again
       if (ph === 'result' && st.mood !== 'off') { engine.set('off', endSting(r)); st.mood = 'off'; }
       st.phase = ph;
     }
-    // the rule, while the round is on (a round it switched off stays off till the next one)
-    if (ph && ph !== 'result') {
-      const was = st.rule, off = was.off;
-      st.rule = musicRule(G.mic); if (off) { st.rule.off = true; st.rule.k = 0; }
-    }
+    // the rule, while the round is on
+    if (ph && ph !== 'result') st.rule = musicRule(G.mic);
     const mood = moodNow();
     if (mood !== st.mood) { engine.set(mood); if (engine.base !== 'none' || mood === 'off') st.mood = mood; }
-    engine.level(st.rule.off ? 0 : volK(st.vol) * st.rule.k);
+    engine.level(volK(st.vol) * st.rule.k);
     if (st.t - st.statusT > 0.25) { st.statusT = st.t; const s = statusNow(); if (s !== st.status) { st.status = s; refreshUi(); } }
   },
 };

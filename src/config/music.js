@@ -14,12 +14,11 @@ export const music = {
   duckIn: 0.12, duckOut: 0.6,   // s
   // the microphone rule (systems/music.js musicRule): through a speaker, the music as the microphone hears it (bus +
   // the leak) is aimed underFloor dB under the player's quiet room, so it leaves the live noise floor and the whisper
-  // boundary alone. It only makes the music quieter, never silent (owner 18.12: the music must be heard): never lower on
-  // its bus than minBus (the leak only guessed) / minBusMeasured (measured by «Звуки гри»). Off only for a measured leak
-  // over offBleed: the phone's speaker as loud in its microphone as the game plays it.
+  // boundary alone. It only makes the music quieter, never lower on its bus than minBus, and NEVER switches it off (owner
+  // 19.12: only the player switches the music off). Above that floor the microphone protects itself as it does from the
+  // guards' voices: the music is on the shared bus, so while it plays the whisper / shout boundaries sit above it in
+  // the microphone and the live noise floor does not learn from it (audio/mic.js gameInMic).
   underFloor: 7,
   floorMin: -70,         // dBFS: a quieter room counts as this (a phone's noise suppression reads -80…-90 dB)
-  minBus: -36,           // dBFS on the music bus (its loudest file)
-  minBusMeasured: -40,
-  offBleed: -15,         // dB
+  minBus: -36,           // dBFS on the music bus (its loudest file): the music stays audible
 };
