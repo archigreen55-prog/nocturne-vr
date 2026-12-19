@@ -110,6 +110,7 @@ test('music in a round: sneak at the start; a guard\'s doubt brings tension in o
     await wait(400);
     out.ducked = M.state().ducked;
     out.duckDb = await level(500);
+    out.duckGain = M.state().duckDb;   // the ducking gain itself: the music's own passages vary by several dB
     if (h) h.stop(0.05);
     await until(() => !M.state().ducked);
     await wait(1500);
@@ -145,7 +146,8 @@ test('music in a round: sneak at the start; a guard\'s doubt brings tension in o
   assert.deepEqual(r.chaseLog, ['alert', 'chase']);
   assert.ok(r.chaseDb > -40, `chase plays (${r.chaseDb.toFixed(1)} dB)`);
   assert.ok(r.ducked, 'ducked under the line');
-  assert.ok(r.afterDuckDb - r.duckDb > 5, `a voiced line takes the music down (${r.afterDuckDb.toFixed(1)} -> ${r.duckDb.toFixed(1)} dB)`);
+  assert.ok(r.duckGain <= -7, `the ducking gain under a voiced line: ${r.duckGain} dB`);
+  assert.ok(r.afterDuckDb - r.duckDb > 2, `a voiced line takes the heard music down (${r.afterDuckDb.toFixed(1)} -> ${r.duckDb.toFixed(1)} dB)`);
   assert.ok(r.backAfter >= 3 && r.backAfter < 7, `the chase music holds a few seconds, then gives way (${r.backAfter} s)`);
   assert.deepEqual(r.backLog, ['lost', 'sneak (after the chase)']);
   assert.deepEqual(r.endLog, ['off', 'caught']);

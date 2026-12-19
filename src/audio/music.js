@@ -180,6 +180,6 @@ export class Music {
   // the loop's position in its own bars (the tests: in step)
   state() {
     const c = audioContext();
-    return { base: this.base, tension: this.tension, tensionAt: this.tensionAt, bar: this.bar(), k: +this.k.toFixed(3), ducked: !!this.ducked, t0: this.t0, now: c ? c.currentTime : 0, log: this.log.slice(-12) };
+    return { base: this.base, tension: this.tension, tensionAt: this.tensionAt, bar: this.bar(), k: +this.k.toFixed(3), ducked: !!this.ducked, duckDb: this.duck ? +(20 * Math.log10(Math.max(1e-6, this.duck.gain.value))).toFixed(1) : 0, t0: this.t0, now: c ? c.currentTime : 0, log: this.log.slice(-12) };
   }
 }
