@@ -13,12 +13,13 @@ export const music = {
   duck: -8,              // dB under a voiced line (a guard's bark, Zoya's hint)
   duckIn: 0.12, duckOut: 0.6,   // s
   // the microphone rule (systems/music.js musicRule): through a speaker, the music as the microphone hears it (bus +
-  // the leak) is kept underFloor dB under the player's quiet room; it lifts the live noise floor by under 1 dB then and
-  // leaves the whisper boundary where it was. The rule caps the music's LEVEL on the bus (so a higher volume in the
-  // settings is never what turns it off):
+  // the leak) is aimed underFloor dB under the player's quiet room, so it leaves the live noise floor and the whisper
+  // boundary alone. It only makes the music quieter, never silent (owner 18.12: the music must be heard): never lower on
+  // its bus than minBus (the leak only guessed) / minBusMeasured (measured by «Звуки гри»). Off only for a measured leak
+  // over offBleed: the phone's speaker as loud in its microphone as the game plays it.
   underFloor: 7,
-  floorMin: -70,   // dBFS: a quieter room than this counts as this (a phone's noise suppression reads -80…-90 dB)
-  minBus: -36,     // dBFS on the music bus (its loudest file): with the leak NOT measured yet (a guess), never lower
-  offBus: -46,     // with the leak MEASURED («Звуки гри»): the safe level, and off for the round only when that is under
-                   // this (the speaker right at the microphone); the settings' row says either
+  floorMin: -70,         // dBFS: a quieter room counts as this (a phone's noise suppression reads -80…-90 dB)
+  minBus: -36,           // dBFS on the music bus (its loudest file)
+  minBusMeasured: -40,
+  offBleed: -15,         // dB
 };

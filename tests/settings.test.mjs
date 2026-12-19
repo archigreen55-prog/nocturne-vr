@@ -118,7 +118,7 @@ test('settings (1.12): the «Складність» row is still there, three bu
   await ctx.close();
 });
 
-test('settings (owner 18.12): the music row with its note under it («· вимкнена: мікрофон чує динамік», the longest; English too) keeps its height, fits its row and is not cut, under the buttons (phone 667x375)', async () => {
+test('settings (owner 18.12): the music row with its note under it (its longest status, English too) keeps its height, fits its row and is not cut, under the buttons (phone 667x375)', async () => {
   for (const lang of ['uk', 'en']) {
     const ctx = await newContext(browser, VP);
     const { page, errors } = await open(ctx, base + `?page=settings&lang=${lang}`);
@@ -126,7 +126,7 @@ test('settings (owner 18.12): the music row with its note under it («· вим�
     await frames(page, 2);
     const r = await page.evaluate(async () => {
       const { S } = await import('./src/i18n/index.js');
-      const w = document.getElementById('musicwhy'); w.textContent = S.music.ruleOff; document.getElementById('soundrow').classList.add('why');
+      const w = document.getElementById('musicwhy'); w.textContent = Object.values(S.music.status).sort((a, b) => b.length - a.length)[0]; document.getElementById('soundrow').classList.add('why');
       await new Promise((x) => requestAnimationFrame(() => requestAnimationFrame(x)));
       const row = document.getElementById('soundrow'), b = row.getBoundingClientRect(), wb = w.getBoundingClientRect(), dn = document.getElementById('musicdn').getBoundingClientRect();
       return { wbH: Math.round(wb.height), wbW: Math.round(wb.width), lab: Math.round(w.parentElement.getBoundingClientRect().height), ctl: Math.round(document.querySelector('#soundrow .set-ctl').getBoundingClientRect().width), h: Math.round(b.height), over: row.scrollWidth > row.clientWidth + 1, inside: wb.bottom <= b.bottom + 0.5 && wb.top >= b.top - 0.5, clear: wb.top >= dn.bottom - 0.5, whole: w.scrollWidth <= w.clientWidth + 1, text: w.textContent };

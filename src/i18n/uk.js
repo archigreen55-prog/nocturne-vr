@@ -893,8 +893,19 @@ export default {
     label: 'Музика:',
     value: (p) => `${p}%`,
     off: 'вимк',
-    ruleQuieter: '· тихіше через мікрофон',   // the microphone rule made it quieter (a speaker, the microphone on)
-    ruleOff: '· вимкнена: мікрофон чує динамік',   // the leak («Звуки гри») is too high: off for the round
+    // whether the music plays now and, if not, why (systems/music.js statusNow), under the row
+    status: {
+      playing: '· грає',
+      quieter: '· грає тихіше через мікрофон',
+      userOff: '· вимкнена в налаштуваннях',
+      mic: '· вимкнена: мікрофон чує динамік',
+      loading: '· не грає: ще завантажується',
+      failed: '· не грає: файли не завантажились',
+      noAudio: '· не грає: звук ще не ввімкнено — торкнись екрана',
+      roundOnly: '· не грає: грає лише в раунді',
+      starting: '· не грає: запускається…',
+      silent: '· не грає: на виході тиша (надішли звіт)',
+    },
     street: (on) => `Вулиця: ${on ? 'увімк' : 'вимк'}`,
     down: 'тихіше',
     up: 'гучніше',

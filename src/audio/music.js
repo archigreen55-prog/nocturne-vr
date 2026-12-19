@@ -49,6 +49,9 @@ export class Music {
     this.out = c.createGain(); this.out.gain.value = this.k;
     this.duck = c.createGain();
     this.duck.connect(this.out).connect(bus);
+    // what actually comes out (systems/music.js: «грає» only when it is heard; the tests)
+    this.meter = c.createAnalyser(); this.meter.fftSize = 1024; this.meterBuf = new Float32Array(1024);
+    this.out.connect(this.meter);
     for (const k of [...LOOPS, 'sting']) { this.g[k] = c.createGain(); this.g[k].gain.value = 0; this.g[k].connect(this.duck); }
     this.g.sting.gain.value = 1;
     return true;
@@ -166,6 +169,13 @@ export class Music {
       this.ducked = talk;
       this.duck.gain.setTargetAtTime(talk ? 10 ** (M.duck / 20) : 1, t, (talk ? M.duckIn : M.duckOut) / 3);
     }
+  }
+  // the music's output now, dBFS (-120: no nodes yet / silent)
+  outDb() {
+    if (!this.meter) return -120;
+    this.meter.getFloatTimeDomainData(this.meterBuf);
+    let s = 0; for (const x of this.meterBuf) s += x * x;
+    return Math.max(-120, 10 * Math.log10(s / this.meterBuf.length + 1e-12));
   }
   // the loop's position in its own bars (the tests: in step)
   state() {
