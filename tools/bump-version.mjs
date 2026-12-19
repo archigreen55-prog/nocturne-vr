@@ -109,7 +109,10 @@ const sounds = Object.values(SFX).flatMap((s) => s.files).sort().map((f) => `./$
 // the voiced lines (src/audio/voiceList.js, PR 2): every language's pack, the same way
 const { VOICE_DIR, allVoiceFiles } = await import(pathToFileURL(join(root, 'src/audio/voiceList.js')));
 sounds.push(...allVoiceFiles().sort().map((f) => `./${VOICE_DIR}${f}?v=${next}`));
-for (const f of sounds) if (!existsSync(join(root, f.slice(2).split('?')[0]))) throw new Error(`src/audio/sfxList.js or voiceList.js names ${f}, which is not in the repository`);
+// the music (src/audio/musicList.js): the same way (with «Музика: вимк» the game does not fetch it, offline or not)
+const { MUSIC_DIR, musicFiles } = await import(pathToFileURL(join(root, 'src/audio/musicList.js')));
+sounds.push(...musicFiles().sort().map((f) => `./${MUSIC_DIR}${f}?v=${next}`));
+for (const f of sounds) if (!existsSync(join(root, f.slice(2).split('?')[0]))) throw new Error(`src/audio/sfxList.js or voiceList.js names ${f} (sfxList / voiceList / musicList), which is not in the repository`);
 const files = ['./', './index.html', ...pages, './manifest.webmanifest', ...icons, ...fonts, ...vendor, ...sounds, ...styles.map((f) => `./${f}?v=${next}`), ...modules.map((f) => `./${f}?v=${next}`)];
 let sw = readFileSync(swFile, 'utf8');
 const swChecks = [];

@@ -18,6 +18,13 @@ The voiced lines (the guard Petrovych, Zoya in the earpiece), Ukrainian and Engl
 ElevenLabs text-to-speech on the owner's paid plan; the itch.io page declares AI-generated voices. Every file and its
 text: [audio/voice/LICENSES.md](audio/voice/LICENSES.md) (made by `tools/make-voice.mjs`).
 
+## Music
+
+The music (a sneaking loop, its tension layer, a chase loop and four short stings) was generated for HUSH JOB with
+ElevenLabs Music on the owner's paid plan, whose terms allow its use in the game; the itch.io page declares
+AI-generated music. The loops were cut to whole bars and joined by `tools/make-music.mjs`; every file, its source take
+and what was changed: [audio/music/LICENSES.md](audio/music/LICENSES.md).
+
 ## Fonts
 
 Unbounded, SIL Open Font License 1.1: [fonts/OFL.txt](fonts/OFL.txt).

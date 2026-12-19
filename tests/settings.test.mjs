@@ -7,7 +7,7 @@ import { browser, open, test, base, LAND, preview, playPhone, fingerPressEl, pm,
 const VP = { ...LAND, viewport: { width: 667, height: 375 }, screen: { width: 667, height: 375 } };
 const rows = (page) => page.evaluate(() => [...document.querySelectorAll('#setsheet .set-row')].filter((r) => r.getBoundingClientRect().width > 0).map((r) => { const b = r.getBoundingClientRect(); return { t: r.firstElementChild.textContent.trim().replace(/\s+/g, ' '), x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), r: Math.round(b.right), b: Math.round(b.bottom) }; }));
 
-test('settings in the menu (phone, 667x375): 12 rows of one height in two columns (PR 2: «Мова голосу» is a button in the header), all inside the screen, nothing scrolls', async () => {
+test('settings in the menu (phone, 667x375): 12 rows of one height in two columns (PR 2: «Мова голосу» is a button in the header; the music: one row with the street sounds’ switch), all inside the screen, nothing scrolls', async () => {
   const ctx = await newContext(browser, VP);
   const { page, errors } = await open(ctx, base + '?page=settings');
   await page.waitForFunction(() => !document.querySelector('#overlay section[data-page="settings"]').hidden, null, { timeout: 10000 });
@@ -20,7 +20,7 @@ test('settings in the menu (phone, 667x375): 12 rows of one height in two column
   const sc = await page.evaluate(() => { const c = document.querySelector('#overlay .card'); return { sh: c.scrollHeight, ch: c.clientHeight, doc: document.documentElement.scrollHeight }; });
   assert.ok(sc.sh <= sc.ch + 1, `the card does not scroll (${sc.sh} > ${sc.ch})`);
   const labels = R.map((r) => r.t).join('|');
-  for (const w of ['Звуки вулиці', 'Швидкість огляду', 'Затамувати подих', 'Огляд нахилом', 'Підказки на екрані', 'Вібрація', 'Яскравість', 'Якість', 'Плавність', 'ікрофон', 'Навчання']) assert.ok(labels.includes(w), `a row «${w}»`);
+  for (const w of ['Музика', 'Швидкість огляду', 'Затамувати подих', 'Огляд нахилом', 'Підказки на екрані', 'Вібрація', 'Яскравість', 'Якість', 'Плавність', 'ікрофон', 'Навчання']) assert.ok(labels.includes(w), `a row «${w}»`);
   // the segmented controls fit their rows (no row is taller than 44, no label cut by the control)
   assert.equal(await page.evaluate(() => [...document.querySelectorAll('#setsheet .set-row')].filter((r) => r.getBoundingClientRect().width > 0).every((r) => r.scrollWidth <= r.clientWidth + 1)), true, 'nothing overflows a row');
   assert.deepEqual(errors, []);
@@ -34,7 +34,8 @@ test('settings on a PC: the PC rows (vignette, snap, the headset run) and the sh
   const R = await rows(page), labels = R.map((r) => r.t).join('|');
   assert.ok(R.length >= 7 && R.length <= 9, `PC rows: ${R.map((r) => r.t)}`);
   assert.deepEqual([...new Set(R.map((r) => r.h))], [44], JSON.stringify(R.map((r) => [r.t, r.h])));
-  assert.ok(labels.includes('Звуки вулиці') && /[Мм]ікрофон/.test(labels), labels);
+  assert.ok(labels.includes('Музика') && /[Мм]ікрофон/.test(labels), labels);
+  assert.equal(await page.textContent('#streetbtn'), 'Вулиця: увімк', 'the street sounds\' switch is in the music\'s row');
   assert.ok(!labels.includes('Огляд нахилом') && !labels.includes('Вібрація'), 'the phone rows are not there');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -115,4 +116,24 @@ test('settings (1.12): the «Складність» row is still there, three bu
   assert.deepEqual(r, { g: 'hard', play: 'hard', set: 'hard' });
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test('settings (owner 18.12): the music row with its note under it (its longest status, English too) keeps its height, fits its row and is not cut, under the buttons (phone 667x375)', async () => {
+  for (const lang of ['uk', 'en']) {
+    const ctx = await newContext(browser, VP);
+    const { page, errors } = await open(ctx, base + `?page=settings&lang=${lang}`);
+    await page.waitForFunction(() => !document.querySelector('#overlay section[data-page="settings"]').hidden, null, { timeout: 10000 });
+    await frames(page, 2);
+    const r = await page.evaluate(async () => {
+      const { S } = await import('./src/i18n/index.js');
+      const w = document.getElementById('musicwhy'); w.textContent = Object.values(S.music.status).sort((a, b) => b.length - a.length)[0]; document.getElementById('soundrow').classList.add('why');
+      await new Promise((x) => requestAnimationFrame(() => requestAnimationFrame(x)));
+      const row = document.getElementById('soundrow'), b = row.getBoundingClientRect(), wb = w.getBoundingClientRect(), dn = document.getElementById('musicdn').getBoundingClientRect();
+      return { wbH: Math.round(wb.height), wbW: Math.round(wb.width), lab: Math.round(w.parentElement.getBoundingClientRect().height), ctl: Math.round(document.querySelector('#soundrow .set-ctl').getBoundingClientRect().width), h: Math.round(b.height), over: row.scrollWidth > row.clientWidth + 1, inside: wb.bottom <= b.bottom + 0.5 && wb.top >= b.top - 0.5, clear: wb.top >= dn.bottom - 0.5, whole: w.scrollWidth <= w.clientWidth + 1, text: w.textContent };
+    });
+    assert.equal(r.h, 44, `${lang}: one row height (${JSON.stringify(r)})`);
+    assert.ok(!r.over && r.inside && r.clear && r.whole, `${lang}: the note fits, whole, under the buttons (${JSON.stringify(r)})`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
 });

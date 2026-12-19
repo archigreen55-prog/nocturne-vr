@@ -32,6 +32,15 @@ export function audioContext() {
   return ctx;
 }
 
+// The music's own bus (src/audio/music.js) into the shared one: the microphone sees the music in gameBusDb like any
+// other sound of the game, and the scream's echo filter has it in its reference (audio/scream.js tapBus).
+let musicNode = null;
+export function musicBus() {
+  if (!audioContext()) return null;
+  if (!musicNode) { musicNode = ctx.createGain(); musicNode.connect(master); }
+  return musicNode;
+}
+
 // the context if the game has started it (no new context: for the report)
 export const existingAudioContext = () => ctx;
 

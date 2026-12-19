@@ -889,6 +889,26 @@ export default {
     vrLabel: 'Біг у VR:',
     vrSpeeds: { fast: 'швидкий', slow: 'м\'якший', off: 'вимкнено' },
   },
+  music: {   // налаштування: рядок «Музика: 70%» (systems/music.js) і перемикач звуків вулиці в ньому (systems/placeSound.js)
+    label: 'Музика:',
+    value: (p) => `${p}%`,
+    off: 'вимк',
+    // whether the music plays now and, if not, why (systems/music.js statusNow), under the row
+    status: {
+      playing: '· грає',
+      quieter: '· грає тихіше через мікрофон',
+      userOff: '· вимкнена в налаштуваннях',
+      loading: '· не грає: ще завантажується',
+      failed: '· не грає: файли не завантажились',
+      noAudio: '· не грає: звук ще не ввімкнено — торкнись екрана',
+      roundOnly: '· не грає: грає лише в раунді',
+      starting: '· не грає: запускається…',
+      silent: '· не грає: на виході тиша (надішли звіт)',
+    },
+    street: (on) => `Вулиця: ${on ? 'увімк' : 'вимк'}`,
+    down: 'тихіше',
+    up: 'гучніше',
+  },
   bright: {
     label: 'Яскравість:',
     value: (n, of) => `${n}/${of}`,

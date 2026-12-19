@@ -10,6 +10,8 @@
 import { SFX, SFX_DIR } from './sfxList.js';
 import { VOICE_DIR, voiceFiles, SMALL, smallFile } from './voiceList.js';
 import { voiceLang } from './voiceLang.js';
+import { MUSIC, MUSIC_DIR } from './musicList.js';
+import { loadSetting } from '../settings.js';
 import { VERSION } from '../version.js';
 
 const TRIES = 3;
@@ -69,11 +71,26 @@ function loadVoicePack(lang) {
   voiceLoads.set(key, p);
   return p;
 }
+// The music (./musicList.js): loaded with the rest when «Музика» is on (settings); turned on later, it is loaded then
+// (systems/music.js holds the start buttons meanwhile). Off: not a byte of it is fetched.
+const musicBufs = new Map();   // key ('sneak', 'alert', …) -> AudioBuffer
+let musicLoad = null;
+export const musicWanted = () => loadSetting('music', 'on') !== 'off';
+function loadMusicPack() {
+  if (musicLoad) return musicLoad;
+  musicLoad = Promise.all(Object.entries(MUSIC).map(([k, m]) => {
+    sampleState.files++;
+    return one(m.file, MUSIC_DIR).then((b) => { musicBufs.set(k, b); sampleState.loaded++; }, (e) => { sampleState.failed.push(`${m.file}: ${e && e.message || e}`); });
+  }));
+  return musicLoad;
+}
+export const musicBuffer = (key) => musicBufs.get(key) || null;
+
 // all the sounds and the voice pack of the voice's language; resolves (never rejects) with sampleState once every file
 // is in or has failed TRIES times. Asked again after the voice's language changed: the new pack too.
 export function loadSamples() {
   const lang = voiceLang();
-  if (loading && voiceLoads.has(`${lang}:${speakers ? speakers.join(',') : '*'}`)) return loading;
+  if (loading && voiceLoads.has(`${lang}:${speakers ? speakers.join(',') : '*'}`) && (musicLoad || !musicWanted())) return loading;
   const t0 = performance.now(), jobs = [loading || Promise.resolve()];
   sampleState.state = 'loading';
   if (!loading) {
@@ -87,6 +104,7 @@ export function loadSamples() {
     }
   }
   jobs.push(loadVoicePack(lang));
+  if (musicWanted()) jobs.push(loadMusicPack());
   loading = Promise.all(jobs).then(() => {
     sampleState.ms += Math.round(performance.now() - t0);
     sampleState.state = sampleState.failed.length ? 'partial' : 'ready';

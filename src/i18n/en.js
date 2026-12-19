@@ -882,6 +882,26 @@ export default {
     vrLabel: 'Running in VR:',
     vrSpeeds: { fast: 'fast', slow: 'gentler', off: 'off' },
   },
+  music: {   // settings: the row «Music: 70%» (systems/music.js) and the street sounds' switch in it (systems/placeSound.js)
+    label: 'Music:',
+    value: (p) => `${p}%`,
+    off: 'off',
+    // whether the music plays now and, if not, why (systems/music.js statusNow), under the row
+    status: {
+      playing: '· playing',
+      quieter: '· playing, quieter because of the mic',
+      userOff: '· off in the settings',
+      loading: '· not playing: still loading',
+      failed: '· not playing: the files did not load',
+      noAudio: '· not playing: sound not on yet — tap the screen',
+      roundOnly: '· not playing: plays in a round only',
+      starting: '· not playing: starting…',
+      silent: '· not playing: silent output (send the report)',
+    },
+    street: (on) => `Street: ${on ? 'on' : 'off'}`,
+    down: 'quieter',
+    up: 'louder',
+  },
   bright: {
     label: 'Brightness:',
     value: (n, of) => `${n}/${of}`,

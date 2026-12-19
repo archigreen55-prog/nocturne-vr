@@ -50,6 +50,7 @@ export const SMOKE = [
   { file: 'mic', name: 'mic protection, deterministic' },
   { file: 'mic', name: 'Р6 (owner 14.11)' },
   { file: 'mic-noise', name: 'street, deterministic' },
+  { file: 'music', name: 'music in a round' },
   // the maps
   { file: 'loot', name: 'loot (dacha)' },
   { file: 'loot', name: 'loot (mansion)' },
