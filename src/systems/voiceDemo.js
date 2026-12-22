@@ -70,6 +70,7 @@ function prepare() {
 // contract.js newRound() puts the game back to «at the van»; from there the demo's round begins at once, at the piano
 function begin() {
   const { round, loot, board, player, alert, lurkers, guards } = G, C = local.house.cart;
+  if (local.ui) local.ui.hideEnd();
   CFG.run.shoutFull = false; CFG.run.habits = []; CFG.run.gateWatch = null;   // a shout brings him running; the alarm is only for being seen
   for (const g of guards) g.reset();
   alert.reset();
@@ -86,7 +87,6 @@ function begin() {
 }
 function again() {
   G.scream.stop && G.scream.playing && G.scream.stop();
-  local.ui.hideEnd();
   newRound();
   begin();
   G.start.play();   // the same tap: the mouse is captured, a set-up microphone goes on — no menu, no calibration
@@ -104,7 +104,6 @@ function end() {
   local.ui.end({ won: R.kind === 'left', time: R.time, top: local.top });
 }
 function home() {
-  local.ui.hideEnd();
   newRound(); begin();
   document.body.classList.remove('phone-playing');
   $('overlay').style.display = 'flex';
@@ -234,7 +233,7 @@ function temper(dt) {
 function say(main, sub = '', secs = 2, bad = false) { local.tip = { main, sub, bad }; local.tipT = secs; }
 function tip() {
   if (local.tipT > 0) return local.tip;
-  const phone = !!G.touch, voice = G.mic.live, H = T.hint;
+  const { mic } = G, phone = !!G.touch, voice = mic.live || (mic.calibrated && !mic.noMic && ['off', 'pending'].includes(mic.state)), H = T.hint;   // (set up: it opens a moment after «Грати»)
   const go = voice ? { main: H.speak, sub: H.speakSub(phone) } : { main: H.press(phone), sub: H.pressSub(phone) };
   if (local.hold && local.shown < D.hint.first && local.cart.rolled < 2) return go;   // the first seconds: the one thing to know
   if (!local.hold) return near() && !phone && !G.alert.full ? { main: '', sub: T.grabHint } : null;
@@ -339,7 +338,8 @@ export const voiceDemo = {
       ui.canReplay(!!scream.best);
       if (!local.played && local.endT > D.end.replayAfter && !scream.pending && !scream.busy) { local.played = true; if (scream.best) scream.play(); }
     } else if (!playing && start) {
-      ui.startCard({ ready: !$('start').disabled, started: local.started, calibrated: mic.calibrated, noMic: mic.noMic, busy: mic.state === 'on' && $('calbtn').disabled });
+      // (set up = it also knows how loud the game's own sound is in it: from loud speakers the wheels' squeak could pass for a voice)
+      ui.startCard({ ready: !$('start').disabled, started: local.started, calibrated: mic.calibrated && mic.bleedMeasured, noMic: mic.noMic, busy: mic.state === 'on' && $('calbtn').disabled });
     }
   },
 };
