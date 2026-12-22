@@ -59,6 +59,9 @@ export const SMOKE = [
   { file: 'geometry', name: 'geometry: no furniture, rug or picture through a wall' },
   { file: 'yard', name: 'yard: the van is 10–15 m from the front door' },
   { file: 'style', name: 'style (S0): every lit material comes from the factory' },
+  // the demo «Голос рухає» (?demo=voice): its rule, and that the normal game stays as it is
+  { file: 'voicedemo', name: 'voice demo: the rule' },
+  { file: 'voicedemo', name: 'voice demo: the normal game stays as it is' },
   // friends
   { file: 'net', name: 'net: room code, invitation link' },
   { file: 'net', name: 'net (W8c): the TURN Worker' },
