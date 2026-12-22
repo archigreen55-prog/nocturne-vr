@@ -34,7 +34,8 @@ export const heist = {
       }
       // noise from the players: stick steps of everybody; voice and shout from this device's microphone
       for (const p of G.players) if (p.stepNoise) noise.emit(p.head.x, p.head.z, p.stepNoise, p.stepKind, { who: p });   // 'step' or 'run'
-      if (G.role !== 'guard' && !(G.benchT > 0)) voiceNoise(player, G, dt, micLive, mic.level, shout, true, micLive && mic.whispering);   // W15: the guard's voice, or a thief's in the van, is no noise in the house
+      if (G.voiceWaves) G.voiceWaves(dt, micLive, shout);   // ?demo=voice: its own rule of what is heard (systems/voiceDemo.js)
+      else if (G.role !== 'guard' && !(G.benchT > 0)) voiceNoise(player, G, dt, micLive, mic.level, shout, true, micLive && mic.whispering);   // W15: the guard's voice, or a thief's in the van, is no noise in the house
 
       // world
       loot.update(dt, G.players);

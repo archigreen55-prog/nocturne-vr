@@ -70,6 +70,6 @@ export const micAuto = {
     const ph = G.round && G.round.phase;
     if (!G.active || (ph !== 'heist' && ph !== 'escape')) return;
     if (!G.mic.live) { G.micOffRound = true; return; }
-    loudCheck(dt);
+    if (!G.voiceWaves) loudCheck(dt);   // ?demo=voice: a long steady «ааа» is the player, not a noisy street
   },
 };
