@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CFG } from '../config/index.js';
 import { S } from '../i18n/index.js';
+import { DEMO } from '../demo.js';
 
 export const VIGNETTE_LEVELS = [
   { id: 'off', label: S.vignette.off, k: 0 },
@@ -11,7 +12,7 @@ export const VIGNETTE_LEVELS = [
   { id: 'standard', label: S.vignette.standard, k: 1 },
   { id: 'strong', label: S.vignette.strong, k: 1.4 },
 ];
-const STORE_KEY = 'nocturne.vignette';
+const STORE_KEY = DEMO ? 'nocturne-demo.vignette' : 'nocturne.vignette';
 
 export function loadVignetteLevel() {
   let id = null;

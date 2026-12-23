@@ -2,13 +2,20 @@
 // Test builds under /preview/<branch>/ share the main site's origin, so they save under their own
 // prefix (a test build cannot spoil a player's calibration or stars) and, until they have saved a
 // value of their own, read the main site's.
+import { DEMO } from './demo.js';
+
 export const PREVIEW = /\/preview\//.test(location.pathname);
-const PREFIX = PREVIEW ? 'nocturne.preview.' : 'nocturne.';
+// A trial (?demo=…, src/demo.js) saves under a prefix of its own and reads the game's only for what belongs to the device
+// (language, brightness, look speed ...): its stars, money and tricks never reach the game's, nor the other way round.
+const OWN = PREVIEW ? 'nocturne.preview.' : 'nocturne.';
+const PREFIX = DEMO ? OWN.replace('nocturne.', 'nocturne-demo.') : OWN;
+const DEVICE = new Set(['lang', 'voiceLang', 'lookSpeed', 'brightness', 'outdoor', 'quality', 'qualityAuto', 'fpsCap', 'feedback', 'gyro', 'streetSounds']);
 
 export function loadSetting(key, fallback) {
   try {
     let v = localStorage.getItem(PREFIX + key);
-    if (v === null && PREVIEW) v = localStorage.getItem('nocturne.' + key);
+    if (v === null && DEMO && DEVICE.has(key)) v = localStorage.getItem(OWN + key);
+    if (v === null && PREVIEW && (!DEMO || DEVICE.has(key))) v = localStorage.getItem('nocturne.' + key);
     return v === null ? fallback : JSON.parse(v);
   } catch { return fallback; }
 }
