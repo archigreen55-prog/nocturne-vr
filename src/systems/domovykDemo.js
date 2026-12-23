@@ -152,7 +152,7 @@ function press(it) {
     it.mood = 'cross'; it.moodT = 0.7; playSqueal(it.id, it.voice); fx('take');
     G.noise.emit(it.L.stand[0], it.L.stand[1], D.catch.missNoise, 'squeak', { who: G.player, ripple: false });
     G.noise.wave({ kind: 'squeak', source: 'world', x: it.L.stand[0], z: it.L.stand[1] }, D.catch.missNoise * CFG.hearing.radiusK, 0xff5468, 0.05);
-    say(T.say.miss, 'bad', 1.2);
+    say(it.catch.fails < D.catch.easeAfter ? T.say.miss : G.touch ? T.hint.ring : T.hint.ringPc, 'bad', it.catch.fails < D.catch.easeAfter ? 1.2 : 2.5);
     return;
   }
   fx('take');
@@ -329,7 +329,7 @@ function begin() {
   for (const it of loot.items) { it.gone = true; it.mesh.visible = false; }
   for (const l of lurkers) { l.reset(); if (l.creature) l.creature.visible = false; }
   board.mesh.visible = false; board.mesh.position.y = -50;
-  for (const it of local.items) { put(it, 'home'); it.mood = 'home'; it.moodT = 0; it.hat.visible = false; }
+  for (const it of local.items) { put(it, 'home'); it.catch.fails = 0; it.mood = 'home'; it.moodT = 0; it.hat.visible = false; }
   local.doze.reset(); local.paint.clear();
   Object.assign(local, { mode: 'play', covered: false, T: 0, wakes: 0, grace: 0, drawn: false, tip: null, tipT: 0, tipWait: null, once: new Set(), draw: null, fin: null, pull: 0, part: '', log: [], act: null, near: null });
   seat();

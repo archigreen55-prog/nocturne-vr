@@ -51,6 +51,10 @@ test('domovyk: catching — a steady hand catches however late its headphones ar
     for (let t = 0; t < 6; t += 0.19) got.push(m.press(30 + t));
     assert.ok(!got.includes('caught'), `${id}: mashing (${got.join()})`);
   }
+  // a slow hand that misses again and again: he gets patient, and forgets it at the first hit
+  const w = new Catch(D.catch, D.list.ward), lateBy = (s) => w.press(18 + 1.8 * n++ + 0.6 + s); let n = 0;
+  assert.deepEqual([lateBy(0.6), lateBy(0.6), lateBy(0.6)], ['miss', 'miss', 'miss']); assert.ok(w.ease > 1);
+  while (lateBy(0.6) === 'miss') assert.ok(n < 8, 'late by 0.6 s: caught in the end'); assert.equal(w.ease, 1);
   const L = D.list.clock, c = new Catch(D.catch, L);
   assert.deepEqual([c.press(6), c.press(6.6), c.press(7.2)], ['hit', 'hit', 'hit']);
   assert.equal(c.press(7.5), 'miss'); assert.equal(c.hits, 2, 'one hit back');

@@ -1724,6 +1724,7 @@ export default {
     act: { catch: 'Catch', draw: 'Draw', go: 'Drive off', cover: 'Cover', uncover: 'Uncover' },
     guard: { asleep: 'Petrovych is asleep', snoring: 'Petrovych is snoring', stirs: 'Petrovych is stirring', waking: 'He is waking up!', up: 'Petrovych is awake', seeks: 'Petrovych is searching', sees: 'He sees you!', drowsy: 'Petrovych is nodding off' },
     hint: {
+      ring: 'The ring closes in. When it touches the button, press!', ringPc: 'Count the beat: sound, sound, sound. Press E on the next one',
       start: 'Hear that? A tick, a drip and a creak. Follow the sound.',
       near: (n) => `That is ${n}. Get closer.`,
       catch: (n) => `${n}: press “Catch” together with the sound`,

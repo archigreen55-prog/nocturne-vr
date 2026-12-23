@@ -16,7 +16,8 @@ export const domovyk = {
   home: { ring: 5.5, hear: 9 },                // at home: the wave on the floor (only a picture: he is used to them)
   reach: 2.15, face: 0.75,                     // «Лови» works this near and within this angle of the view
   // catching: the first press sets how late this player (or these headphones) is, the next ones must keep that lag
-  catch: { early: 0.2, late: 0.42, tol: 0.15, tolSlow: 0.24, repeat: 0.14, idle: 4.5, missNoise: 4.2 },
+  catch: { early: 0.2, late: 0.42, tol: 0.15, tolSlow: 0.24, repeat: 0.14, idle: 4.5, missNoise: 4.2,
+    easeAfter: 3, ease: 0.25, easeMax: 1.7 },   // from the 3rd miss in a row on: the limits grow by a quarter each time, up to x1.7
 
   carry: { more: 0.35, cover: 0.38, coverMove: 0.5 },   // each next one adds `more`; under the hat: heard at x cover, walking at x coverMove
   // Petrovych's sleep: a noise he hears adds k (0..1, how loud it is to him) x gain[kind]; it drains by `calm` a second; 1 = he wakes

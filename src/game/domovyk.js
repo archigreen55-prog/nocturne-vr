@@ -12,19 +12,21 @@ export const beatNo = (t, period, at) => Math.floor((t - at) / period + 1e-6);
 // Catching: `hits` presses in the domovyk's own rhythm. Wireless headphones and slow hands are late by the same amount
 // every time, so the first press sets the lag and the next ones have to keep it. A miss takes one hit away, never all.
 export class Catch {
-  constructor(rules, { period, at, hits }) { Object.assign(this, { R: rules, period, at, need: hits }); this.reset(); }
+  constructor(rules, { period, at, hits }) { Object.assign(this, { R: rules, period, at, need: hits }); this.fails = 0; this.reset(); }
   reset() { this.hits = 0; this.lag = null; this.last = -1e9; this.lastBeat = null; }
+  // after a few misses in a row it is patient: wider and wider, until a hit
+  get ease() { const R = this.R; return Math.min(R.easeMax, 1 + R.ease * Math.max(0, this.fails - R.easeAfter + 1)); }
   get progress() { return this.hits / this.need; }
   // a press at t: 'hit' | 'caught' | 'miss' | null (the same finger bounced)
   press(t) {
     const R = this.R;
     if (t - this.last < R.repeat) return null;
     this.last = t;
-    const tol = this.period > 1 ? R.tolSlow : R.tol;
+    const ease = this.ease, tol = (this.period > 1 ? R.tolSlow : R.tol) * ease, late = R.late * ease, early = R.early * ease;
     if (this.lag === null) {
       let d = offBeat(t, this.period, this.at);
-      if (d < -R.early && d + this.period <= R.late) d += this.period;
-      if (d < -R.early || d > R.late) return this.miss();
+      if (d < -early && d + this.period <= late) d += this.period;
+      if (d < -early || d > late) return this.miss();
       this.lag = d;
     } else {
       const d = offBeat(t - this.lag, this.period, this.at);
@@ -33,10 +35,10 @@ export class Catch {
     const beat = Math.round((t - this.lag - this.at) / this.period);
     if (beat === this.lastBeat) return this.miss();
     if (this.lastBeat !== null) this.lag += offBeat(t - this.lag, this.period, this.at) * 0.35;   // the hand drifts a little
-    this.lastBeat = beat;
+    this.lastBeat = beat; this.fails = 0;
     return ++this.hits >= this.need ? 'caught' : 'hit';
   }
-  miss() { this.hits = Math.max(0, this.hits - 1); if (!this.hits) { this.lag = null; this.lastBeat = null; } return 'miss'; }
+  miss() { this.fails++; this.hits = Math.max(0, this.hits - 1); if (!this.hits) { this.lag = null; this.lastBeat = null; } return 'miss'; }
   // no press for a while: it forgets (true once)
   update(t) { if (this.hits && t - this.last > Math.max(this.R.idle, this.period * 2.6)) { this.reset(); return true; } return false; }
 }
