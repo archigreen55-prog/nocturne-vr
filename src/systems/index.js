@@ -61,8 +61,9 @@ import { howCard } from './howCard.js';
 import { levelHints } from './levelHints.js';
 import { travel } from './travel.js';
 import { voices } from './voices.js';
+import { DEMO } from '../demo.js';
 
-export const SYSTEMS = [
+const ALL = [
   render,        // renderer, scene, lights, quality (phone), resize
   messages,      // flash() / fx()
   contract,      // contract, difficulty, round control; act: caught; result: the result board
@@ -110,5 +111,8 @@ export const SYSTEMS = [
   placeSound,    // the dacha's ambience (headphones / no microphone only)
   yardGuide,     // level 0: chalk arrows, the beacon over the gate, the gate's hint
 ];
+
+// a trial (?demo=domovyk) runs some of these and its own (systems/domovykDemo.js); its files load only then
+export const SYSTEMS = DEMO === 'domovyk' ? (await import('./domovykDemo.js')).demoSystems(ALL) : ALL;
 
 export const PHASES = ['pre', 'input', 'act', 'world', 'result', 'present'];

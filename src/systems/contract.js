@@ -132,6 +132,7 @@ export function caught(who = G.player) {
   for (const h of ['left', 'right']) { if (drags[h]) { drags[h].door.release(); drags[h] = null; } }
 }
 export function goHome() {
+  if (G.onHome) { G.onHome(); return; }   // a trial night has its own answer (systems/domovykDemo.js)
   const SPAWN = G.level.spawn;
   G.player.teleport(SPAWN.x, SPAWN.z, SPAWN.yaw);
   G.comfort.fadeIn(0.4);

@@ -1711,4 +1711,38 @@ export default {
       calm: ['Close one. Back to work.'],
     },
   },
+  // the trial night "Domovyky" (?demo=domovyk): start card, hints, drawing, the end (src/systems/domovykDemo.js, src/ui/domovykUi.js)
+  domovyk: {
+    restart: 'Start over',
+    title: 'House Sprites',
+    lead: 'Petrovych is snoring in his armchair. Three sounds in his house have come alive: a tick, a drip and a creak. Find them, catch them on the beat and carry them to the van.',
+    dare: 'And if he stays asleep, draw something on his face.',
+    ears: 'Better with headphones. Fine without: you can see the sounds on the floor.',
+    keys: 'WASD: walk, mouse: look, E: catch and draw, X: cover, C: crouch, Space twice: run.',
+    play: 'Play', resume: 'Keep playing', loading: 'Putting Petrovych to sleep…', normal: 'To the normal game',
+    names: { clock: 'Ticky', drop: 'Drippy', ward: 'Creaky' },
+    act: { catch: 'Catch', draw: 'Draw', go: 'Drive off', cover: 'Cover', uncover: 'Uncover' },
+    guard: { asleep: 'Petrovych is asleep', snoring: 'Petrovych is snoring', stirs: 'Petrovych is stirring', waking: 'He is waking up!', up: 'Petrovych is awake', seeks: 'Petrovych is searching', sees: 'He sees you!', drowsy: 'Petrovych is nodding off' },
+    hint: {
+      start: 'Hear that? A tick, a drip and a creak. Follow the sound.',
+      near: (n) => `That is ${n}. Get closer.`,
+      catch: (n) => `${n}: press “Catch” together with the sound`,
+      carry: 'It keeps sounding, and Petrovych can hear it. Take it to the van or find the next one.',
+      cover: 'Petrovych is close. “Cover”: quieter, but slower.',
+      allIn: 'All three are in the van. Time to go.',
+      allInDraw: 'All three are in the van. Drive off? Or draw something on Petrovych first?',
+      hide: 'Get away from the armchair! He is about to stand up.',
+    },
+    say: {
+      got: (n) => `You have ${n}!`, miss: 'Off the beat!', idle: 'It slipped away. Try again.', van: (n, k) => `${n} is in the van: ${k} of 3`,
+      woke: 'Petrovych woke up. The second star is gone.', caught: 'Caught! Out you go.', back: (list) => `Back home: ${list}. The night goes on.`, drawn: 'A drawing! The third star is yours.',
+      small: 'Not enough yet. Draw a bit more.', wokeDraw: 'You tickled him!',
+    },
+    draw: { undo: 'Undo', done: 'Done', tip: 'Draw with your finger', tipPc: 'Hold the left button and move. 1, 2, 3: colour, Z: undo, E: done', twitch: 'His nose twitches! Lift your finger', itch: 'Ah-ch… no, still asleep.' },
+    end: {
+      title: ['The sounds are yours', 'Clean job', 'A masterpiece'],
+      stars: ['All three in the van', 'Petrovych never woke up', 'A drawing on his face'],
+      noDrawing: 'Your drawing is missing here.', time: (t) => `Time: ${t}`, again: 'Play again',
+    },
+  },
 };
